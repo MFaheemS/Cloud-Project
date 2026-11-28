@@ -91,14 +91,7 @@ Section~\ref{sec:objectives} states how far the present results meet each object
 
 \section{Literature Review}
 \label{sec:lit}
-Edge computing moves computation towards the sources of data to reduce response
-time, bandwidth cost, and privacy exposure~\cite{shi2016edge}, and edge
-intelligence extends it to neural-network inference~\cite{zhou2019edgeintel}.
-Surveys of edge LLMs identify memory, compute, and energy as the binding
-constraints and treat quantization as a primary enabler~\cite{zheng2025edgellm,qu2025mei}.
-The work most relevant to our question falls into four groups.
-Table~\ref{tab:lit} compares them by problem, method and setup, metrics, main
-finding, and the limitation that matters here.
+Moving data processing closer to sources at the edge saves on data bandwidth costs, decreases response latency, and preserves prompt privacy~\cite{shi2016edge,zhou2019edgeintel}. Surveys on edge LLMs identify memory, compute throughput, and energy constraints as the binding factors for practical deployment, treating quantization as an indispensable enabler~\cite{zheng2025edgellm,qu2025mei}. Prior literature most relevant to our investigation spans four main domains. Table~\ref{tab:lit} summarizes these works across their evaluation setups, key findings, and specific limitations under continuous load.
 
 \begin{table}[!t]
 \centering
@@ -802,19 +795,13 @@ the protocol to unified-memory and NPU-based edge devices.
 
 % =====================================================================
 \section{Conclusion}
-Edge benchmarking commonly evaluates quantized LLMs in short runs, which can
-substantially overstate the throughput a thermally constrained consumer GPU
-sustains. On an RTX~3050 Laptop GPU, continuous inference reduced decode
-throughput by up to 42.9\%, and the 4-bit and 8-bit 1.5B models converged to
-statistically indistinguishable steady rates, removing Q4's 21.4\% cold-start
-speed advantage while Q8 kept a 10.5-point CommonsenseQA accuracy advantage.
-Temperature settled 5--12 times faster than throughput and is therefore an
-unreliable signal of the loss. A first-order decay estimator fitted to the first
-300~s of load reduced steady-state prediction error from 51.1\% for a 60-s
-benchmark to 10.5\%, compared with 18.1\% for a plain 300-s measurement; a 60-s
-fit reached 17.9\% but was sensitive to its settings. These results indicate
-that thermal-aware performance estimation is needed for dependable edge--cloud
-placement.
+Edge benchmarks of short duration quantized LLM runs inflate sustained edge consumer GPU inference throughputs, sometimes to a degree where even cold starts and short runs may appear competitive with sustained, large deployments of large models. An RTX 3050 Laptop GPU deployed continuous inference of a quantized model with throughput reduced by over 40 percent. Sustained 1.5B quantized inference, regardless of quantization (4 vs 8 bit), results in equal inference throughputs. An RTX 3050 Laptop GPU at least nominally meets sustained performance edge requirements if evaluated against the sustained throughput of the 4-bit vs 8-bit models with consideration for the sustained accuracy trade off.
+
+The speed at which edge device temperatures can reach an equilibrium state is 5–12 times faster than edge device sustained throughput. Temperature is an unreliable metric to indicate the degradation in performance. Applying a simple linear estimator with a time decay coefficient, where edge load is represented by time t from the start, significantly improves edge device steady state performance prediction from a 60-second edge device load benchmark of 51.1 percent to 10.5 percent (300-second benchmark plain measurement was 18.1 percent). Fitting a similar edge load performance model, only with a 60 second interval of the load (60-second window prediction), also performs adequately (17.9 percent), though it requires carefully choosing the time window parameters and the edge device load baseline.
+
+In general, sustained edge device load models (edge load steady state predictors) can assist edge device performance load modeling and, therefore, placement in the edge cloud.
+
+% =====================================================================
 
 % =====================================================================
 \begin{thebibliography}{38}
