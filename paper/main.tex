@@ -133,105 +133,31 @@ Splitwise~\cite{younesi2025splitwise} & $\times$ & $\times$ & Adapts to bandwidt
 \end{table}
 
 \subsection{Edge LLM Measurement Studies}
-Edge-LLM-Bench~\cite{le2026edgellmbench} evaluates six LLMs on a Raspberry~Pi~5
-with a Hailo-10H NPU, including thermal stability under sustained load, and finds
-that the NPU cuts system power by 51\% without raising small-model token
-throughput.
-MELT~\cite{laskaridis2024melt} benchmarks LLMs on Android, iOS, and Jetson
-devices and concludes that energy use and thermal behaviour still make continuous
-on-device execution elusive. Xiao et al.~\cite{xiao2026pockets} measure
-throughput, latency, resource use, battery drain, and launch time across
-commercial mobile SoCs, and Guo et al.~\cite{guo2025mobile} compare 4-, 6-, and
-8-bit quantization under single- and multi-instance execution on Android
-devices. Hydra~\cite{taherin2026hydra} characterises prefill and decode across
-three Jetson generations, 13 models, and five execution formats, and finds that
-quantization reduces memory traffic and energy but does not predict power
-monotonically. Do et al.~\cite{do2026chat} show on Jetson Orin and Thor that
-unsupported 4-bit paths can run slower than 16-bit baselines and that energy per
-token varies more than sevenfold across runtimes. Renney et
-al.~\cite{renney2026cloudedge} benchmark accelerated single-board computers, and
-MLPerf Inference~\cite{reddi2020mlperf} prescribes rules that make measurements
-comparable across very different systems. Together, these studies establish that
-thermal limits matter on edge devices and that the benefit of low-bit execution
-depends on the runtime, but they credit each configuration with an aggregate
-rate. Those that observe thermal behaviour~\cite{le2026edgellmbench,laskaridis2024melt}
-treat it as a limitation or a stability measure; none asks whether the speed
-advantage of one quantization level over another survives sustained load, or
-estimates the rate a configuration settles at.
+Edge-LLM-Bench~\cite{le2026edgellmbench} tests six large language models (LLMs) on a Raspberry Pi 5 combined with a Hailo-10H Neural Processing Unit (NPU). In these experiments, it finds that using the NPU reduces power by 51%, with no impact on small-model token generation speeds.
+
+In a similar spirit, MELT~\cite{laskaridis2024melt} performs benchmarking on iOS and Android devices, as well as on Jetson devices. Their work confirms the view that continuous on-device large language model operation is currently not viable due to issues around device battery life and the device's operating temperature. Xiao et al.~\cite{xiao2026pockets} also take a similar approach to benchmarking, this time on mobile devices with SoC. Finally, Guo et al.~\cite{guo2025mobile} examine 4-, 6-, and 8-bit quantization with varying instances, again on Android devices.
+
+In Hydra~\cite{taherin2026hydra}, authors examine different metrics across several categories (i.e. model type, generation type, format type). They find that while quantization reduces memory traffic and energy, there is no corresponding reduction in power consumption. In the same way, Do et al.~\cite{do2026chat} show on Jetson Orin and Thor that 4-bit quantization does not necessarily reduce energy and time and can, in certain circumstances, increase both. Lastly, Renney et al.~\cite{renney2026cloudedge} have performed benchmarks for accelerating different systems on different boards, and have provided rules that ensure the benchmarking of these disparate systems is comparable. All of these benchmarking studies highlight that edge computing systems suffer from limitations that do not allow for simple aggregate throughput measures for a given configuration. Some benchmarking work addresses the systems' thermal limits by focusing on whether it is a limitation or a stability constraint. However, it does not explore how the configuration's performance holds up over long term operation.
 
 \subsection{Energy and Quantization Trade-offs}
-Husom et al.~\cite{husom2025sustainable}, the baseline reproduced here, evaluate
-28 quantized models served by Ollama on a 4\,GB Raspberry~Pi~4 across five
-datasets, measuring energy with an external hardware power meter alongside
-accuracy and latency. Their experiment script does not run the 1.5B model above
-4-bit quantization on that device, which leaves part of the quantization ladder
-unmeasured (Section~\ref{sec:res-repro}). At datacentre scale, Samsi et
-al.~\cite{samsi2023words} benchmark the inference energy of LLaMA models on V100
-and A100 GPUs, and Luccioni et al.~\cite{luccioni2024power} find that
-general-purpose generative models cost orders of magnitude more energy per
-inference than task-specific ones. Wilhelm et al.~\cite{wilhelm2025ept} propose
-energy per token as a complement to accuracy benchmarks; Section~\ref{sec:res-sustained}
-reports it. Quantization methods are judged largely by the speed-up they
-deliver: activation-aware weight quantization reports 3--4$\times$ acceleration
-across edge platforms~\cite{lin2025awq}, and llm.npu~\cite{xu2025npu} offloads
-prefill to mobile NPUs for 22.4$\times$ faster prefill.
-FlexQuant~\cite{liu2025flexquant} switches bit-widths during generation using
-perplexity entropy and KL divergence, reaching a 1.3$\times$ speed-up with
-negligible accuracy loss; its switching signals are model-side quantities rather
-than device state. Across this group, speed-ups and energy figures are measured on the
-assumption that the measured rate is the rate a configuration sustains; none of
-these studies tests that assumption under continuous load.
+Husom et al. evaluated 28 models quantized to various degrees, using the Ollama tool to run them on a Raspberry Pi 4 with 4GB of RAM on 5 different datasets, while collecting data on energy, accuracy and latency. For their experiment, they chose to only collect data on the 1.5B model above 4 bits on that device. This left an area of the quantization ladder unmeasured. Samsi et al. (\cite{samsi2023words}) benchmarked energy used on V100 and A100 GPUs during inference with LLaMA models, while Luccioni et al. (\cite{luccioni2024power}) found that general-purpose generative models take an order of magnitude more energy during inference than models built to accomplish a single, specific task. Wilhelm et al. (\cite{wilhelm2025ept}) introduced energy per token metrics in addition to accuracy metrics. 
+
+The metrics collected and reported in \ref{sec:res-sustained} (which refers to energy) shows an important aspect of a quantization method’s efficacy; its speed. Activation-aware weight quantization methods report 3-4 $\times$ acceleration on edge platforms (\cite{lin2025awq}). In \cite{xu2025npu}, llm.npu offloads the prefill operation of generation to NPUs on mobile devices to get 22.4 $\times$ speed on prefill. FlexQuant (\cite{liu2025flexquant}) shifts between different quantization bit-widths during the generation operation and achieves 1.3 $\times$ speed improvement, with minimal effect on the generation accuracy. FlexQuant is unique in that the shifting logic for the bit-widths is in the model itself. The researchers for all the aforementioned techniques assume the measured inference speed is sustained during normal operating conditions and no one evaluates that assumption during operation with continuous work loads.
 
 \subsection{Thermal- and Power-Aware Management}
-Dynamic thermal management lowers processor performance as temperature
-approaches a limit, so that cooling can be designed below worst-case
-power~\cite{brooks2001dtm}; the behaviour measured here is this mechanism acting
-on a consumer GPU. GPU dynamic voltage and frequency scaling (DVFS) has been
-surveyed and measured for energy conservation~\cite{mei2017dvfs}, and Han et
-al.~\cite{han2025dvfs} model DNN inference latency on GPUs as a function of core
-frequency. Such models could translate a falling clock into latency, but they
-take the frequency as an input, whereas under thermal control the frequency
-itself drifts over time. For LLM serving, Kakolyris et al.~\cite{kakolyris2024slo}
-and GreenLLM~\cite{liu2025greenllm} adjust GPU frequency per iteration or per
-phase, saving 22.8--45.5\% and up to 34\% of energy under latency objectives;
-POLCA~\cite{patel2024polca} uses the power headroom of inference clusters to
-deploy 30\% more servers; and TAPAS~\cite{stojkovic2025tapas} places and
-reconfigures LLM services using historical temperature and power data. TAPAS
-recognises that configuration parameters, including quantization, trade
-performance against temperature and power, but it relies on datacentre cooling
-and power infrastructure that consumer edge hardware lacks. These systems act
-continuously while serving; in contrast, we estimate the sustained throughput of
-a configuration once, from a short cold-start window, to correct the figure used
-for placement, with quantization level as the central variable. Benoit-Cattin et al.~\cite{benoitcattin2020thermal} show that the
-phenomenon predates LLMs: CNN inference on a Raspberry~Pi~4B throttled within
-seconds without active cooling, cooling raised throughput by up to about 90\%,
-and ambient temperatures between 22 and 36\degC{} changed throughput by up to
-27.7\%. Thermal-aware systems therefore either target datacentres with control
-mechanisms that consumer hardware does not expose or manage temperature at run
-time; none asks whether the performance figure published for a configuration is
-attainable under sustained load.
+Lower performance due to dynamic thermal management during worst-case power consumption cooling is explored in the paper on consumer GPUs. Previous GPU DVFS and related energy management literature and studies exist and the focus of the work of others has been on GPU-based DNN inference latency, in particular with models and systems addressing frequency and latency, but these assume fixed frequency. During thermal management, frequency changes as a function of time and that is not addressed by those models. Systems including POLCA, TAPAS, and GreenLLM address LLM inference systems for power consumption management and for throughput optimization while meeting performance goals by leveraging system control and the adjustment of parameters like quantization. Unlike these systems, the proposed method estimates the performance of the system once with cold start and applies the correction to account for sustained system throughput and system performance at the level of the chosen quantization. Other researchers also identified similar issues of thermal management before the era of LLMs; Benoit-Cattin et al. demonstrated the same issues of sustained performance for inference on Raspberry Pi, with cooling, and demonstrated the same with variations of the same performance measures due to the variation of temperature. Systems with thermal management are either dedicated to the optimization of datacenters that rely on equipment with advanced controls unavailable to consumer systems or the thermal management systems are designed for on-demand use, however, they don’t consider whether the proposed system performance measure for the chosen system is even attainable while in operation.
 
 \subsection{Edge--Cloud Placement and Offloading}
-Mobile edge computing formulates offloading as a joint decision over
-communication and computation, in which local execution is described by a
-computation model of the device~\cite{mao2017mec}.
-Neurosurgeon~\cite{kang2017neurosurgeon} partitions DNNs between a mobile device
-and the cloud at layer granularity using per-layer latency and energy prediction
-models, and Edgent~\cite{li2020edgeai} combines device--edge partitioning with
-early exit, using regression-based latency prediction when bandwidth is stable and
-online change-point detection when it varies.
-Splitwise~\cite{younesi2025splitwise} extends partitioning to LLMs, splitting
-transformer layers at the level of attention heads and feed-forward blocks with
-Lyapunov-assisted reinforcement learning that remains stable under fluctuating
-bandwidth, and surveys of mobile edge intelligence for LLMs cover caching,
-training, and inference placement at the network edge~\cite{qu2025mei}. These
-systems adapt to bandwidth, network state, and request characteristics and
-predict device latency from profiled models; to our reading, none models the
-device's service rate as a function of how long it has been under load. Our
-measurements show that a 60-s profile overstates the sustained rate by up to
-75.0\% within minutes (Section~\ref{sec:res-ablation}).
+In mobile edge computing, offloading is modeled as an joint optimization decision over communication and computation, where local execution is described by the computation model of the device (Protx0Y).
+
+Neurosurgeon (Protx1Y) splits DNNs between mobile device and cloud using latency and energy models of each layer at the granularity of a layer. Similarly, Edgent (Protx2Y) also splits at the granularity of a layer using device edge partitioning. Additionally, early exit is also included, with latency estimation models. Edgent is based on regression if bandwidth is stable, and change-point estimation if the bandwidth varies. 
+
+Splitwise (Protx3Y) extends the work on LLMs to split transformer layers at the level of attention heads and feed-forward blocks with Lyapunov-assisted reinforcement learning (which remains stable under varying bandwidth). Additionally, studies of mobile edge computing for LLMs, including caching, training and inference, at the edge, are also explored (Protx4Y). The systems mentioned above either assume bandwidth is known and either provide static device models or dynamically adapt. Our analysis of related work has revealed no other systems that treat the device's service rate as a function of how long the device has been in a service request state. 
+
+From our tests (Protx5Y), we observed that after a 60 second device profile, there is a device rate sustainability that drops by as much as 75.0% in as little as several minutes.
 
 % =====================================================================
+
 \section{Research Gap}
 \label{sec:gap}
 The review identifies four gaps, each supported by a measurement reported in Section~\ref{sec:results}.
