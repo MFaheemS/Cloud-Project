@@ -128,8 +128,31 @@ Taken cautiously, it suggests the thermal bound applies specifically to
 *GPU-bound* inference, and that the bound weakens when the accelerator is not
 the constraint.
 
+## Reproducing the paper's results
+
+Every table and figure in the paper's Results section is regenerated from the
+raw measurements in `experiments/raw/` with one command (no GPU needed):
+
+    pip install numpy scipy matplotlib
+    python src/reproduce_all.py
+
+| Paper item | Script | Output |
+|---|---|---|
+| Table V (sustained behaviour, J/token, throttling) | `src/paper_stats.py` | `results/sustained_summary.csv` |
+| Table VI (time constants) | `src/paper_stats.py` | `results/time_constants.csv` |
+| Table VII (estimator ablation) | `src/thermal_estimator.py` | `results/ablation.csv`, `results/ablation_summary.csv` |
+| Table VIII (sensitivity: window, tau bound) | `src/headroom_analysis.py`, `src/paper_stats.py` | `results/headroom_window_sweep.csv`, `results/tau_cap_sensitivity.csv` |
+| Table IX (placement backlog) | `src/paper_stats.py` | `results/placement_backlog.csv` |
+| Significance tests | `src/paper_stats.py` | `results/accuracy_stats.csv` |
+| Fig. 1 | `src/paper_stats.py` | `paper/figures/fig_sustained.pdf` |
+| Table IV (accuracy reproduction) | `reproduction/run_repro.py`, `reproduction/finalize.py` | `reproduction/results/` (needs Ollama; see `reproduction/README.md`) |
+
+The manuscript source is `paper/main.tex`.
+
 ## Repository layout
 
+    src/reproduce_all.py regenerates all paper results from experiments/raw/
+    src/paper_stats.py   Table V, VI, VIII (tau bound), IX and Fig. 1
     src/thermal_tc.py    cold-start-controlled heat/cool characterisation harness
     src/analyze_tc.py    time-constant fitting and summary statistics
     experiments/raw/     raw telemetry and per-request CSVs
@@ -155,9 +178,11 @@ Outputs `tc_<tag>_tel.csv` (telemetry) and `tc_<tag>_reqs.csv` (per-request).
 - **Sample with NVML, not `nvidia-smi`.** Subprocess spawn caps `nvidia-smi`
   polling at ~3.7 Hz, too coarse to integrate power. NVML via `nvidia-ml-py`
   sustains ~84 kHz; we log at 20 Hz.
-- **Control the cold start.** An uncontrolled pilot began at 88 °C already
-  throttling and measured only 22.8 % degradation — roughly half the true
-  figure, because it never observed peak throughput.
+- **Control the cold start.** An uncontrolled pilot started with the GPU idling
+  at 78 °C, reached 87 °C within two seconds of load and was thermally throttled
+  in 96.7 % of samples. It never observed unthrottled operation, so its measured
+  loss (25.6 %, first 60 s vs. after 700 s) describes decline from an already
+  throttled state.
 - **Check the offload split.** `ollama ps` reports the CPU/GPU split; a model
   that does not fit in VRAM measures a different regime. Llama-3.2-3B-Q4 spills
   10 % to CPU on a 4 GB card; Qwen2.5-1.5B-Q4 is 100 % GPU-resident.

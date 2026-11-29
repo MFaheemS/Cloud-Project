@@ -1,1 +1,4 @@
 nvidia-ml-py>=12.535
+numpy
+scipy
+matplotlib

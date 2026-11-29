@@ -1,0 +1,5 @@
+tag,config,peak_tok_s,peak_sd,peak_n,sustained_tok_s,sustained_sd,sustained_n,loss_pct,clock_early_median_mhz,clock_steady_mean_mhz,power_early_w,power_steady_w,j_per_token_peak,j_per_token_steady,temp_start_c,temp_steady_c,sw_thermal_first_s,sw_thermal_pct,sw_powercap_pct
+s05,0.5B Q4_K_M,243.6,9.85,62,179.9,3.45,204,26.2,1747,1181,45.8,34.4,0.329,0.265,62.1,88.4,52.0,92.8,4.4
+q4,1.5B Q4_K_M,115.8,1.43,29,66.2,4.03,90,42.9,1575,839,40.3,35.0,0.611,0.618,62.9,88.5,56.6,92.8,3.9
+q8,1.5B Q8_0,95.4,0.4,31,66.8,4.08,91,30.0,1635,832,49.3,37.4,0.717,0.65,57.2,88.5,79.6,90.2,7.6
+fp16,1.5B FP16 (CPU-offloaded),25.3,0.52,8,24.6,0.42,37,3.0,1132,1112,21.3,25.7,0.993,1.112,56.0,81.1,nan,0.0,0.0

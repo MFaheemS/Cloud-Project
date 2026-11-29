@@ -1,0 +1,4 @@
+tag,config,tau_temp_s,tau_tput_s,tau_cool_s,ratio,temp_within_1c_at_s,loss_realised_then_pct,temp_p5_after_120s,temp_p95_after_120s,tput_120_150s,further_drop_after_120s_pct
+s05,0.5B Q4_K_M,20,100,,5.0,67,19,86.0,89.0,199.8,10
+q4,1.5B Q4_K_M,27,235,157,8.7,65,11,87.0,89.0,95.6,31
+q8,1.5B Q8_0,30,350,148,11.7,99,16,87.0,89.0,87.3,23

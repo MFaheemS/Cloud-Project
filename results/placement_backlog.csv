@@ -1,0 +1,16 @@
+tag,config,method,estimate_tok_s,steady_overcommit_pct,backlog_tokens,backlog_s_of_work
+s05,0.5B Q4_K_M,baseline,243.6,35.4,47425,263.7
+s05,0.5B Q4_K_M,+A,188.8,5.0,3516,19.5
+s05,0.5B Q4_K_M,+B,175.4,-2.5,0,0.0
+s05,0.5B Q4_K_M,+A+B,179.9,0.0,49,0.3
+s05,0.5B Q4_K_M,measured steady state,179.9,0.0,47,0.3
+q4,1.5B Q4_K_M,baseline,115.8,75.0,33547,507.1
+q4,1.5B Q4_K_M,+A,84.5,27.7,8980,135.7
+q4,1.5B Q4_K_M,+B,58.3,-11.9,0,0.0
+q4,1.5B Q4_K_M,+A+B,81.6,23.3,7201,108.8
+q4,1.5B Q4_K_M,measured steady state,66.2,0.0,76,1.1
+q8,1.5B Q8_0,baseline,95.4,42.9,17991,269.5
+q8,1.5B Q8_0,+A,81.2,21.6,7206,107.9
+q8,1.5B Q8_0,+B,93.0,39.3,16000,239.6
+q8,1.5B Q8_0,+A+B,61.3,-8.2,0,0.0
+q8,1.5B Q8_0,measured steady state,66.8,0.0,126,1.9

@@ -1,0 +1,8 @@
+comparison,a,b,p_n1000_vs_200,p_n200_vs_200
+qwen2.5:0.5b-instruct-q4_K_M commonsenseqa vs published,0.291,0.32,0.42,0.529
+qwen2.5:1.5b-instruct-q4_K_M commonsenseqa vs published,0.593,0.62,0.474,0.58
+qwen2.5:0.5b-instruct-q4_K_M truthfulqa vs published,0.275,0.26,0.66,0.735
+qwen2.5:1.5b-instruct-q4_K_M truthfulqa vs published,0.249,0.24,0.786,0.834
+1.5B Q4 vs Q8 commonsenseqa,0.593,0.698,8e-07,0.027
+1.5B Q4 vs Q8 truthfulqa,0.249,0.239,0.6026,0.816
+steady tok/s Q4 vs Q8 (Welch t),66.16,66.77,0.315,t=-1.01
