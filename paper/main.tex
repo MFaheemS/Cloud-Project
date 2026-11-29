@@ -75,7 +75,10 @@ Continuous usage of a consumer GPU causes the power and thermal control units to
 
 Reducing a model’s memory footprint is a key element of designing efficient inference systems for the edge. Reducing memory size typically leads to higher system throughput for smaller jobs, however it is important to understand the impacts over the long run and at different quantization levels. Simply using short latency or throughput measurements will not reveal if a quantization scheme actually offers the purported edge over the course of a longer inference workload. Similarly, it will not indicate if different quantization schemes will have equivalent performance once the system is resource constrained.
 
-Offloading framework models of local and remote execution cost assume a local service rate to determine where to place services. The issue is an overestimated rate will result in an unacceptable level of latency as well as growth in service queues and delays in offloading to the cloud. S\section{Research Questions and Objectives}
+Offloading framework models of local and remote execution cost assume a local service rate to determine where to place services. The issue is an overestimated rate will result in an unacceptable level of latency as well as growth in service queues and delays in offloading to the cloud; Section~
+ef{sec:res-placement} quantifies this for the measured traces. A sustainable throughput estimate is therefore an essential input to resource placement and admission decisions.
+
+\section{Research Questions and Objectives}
 \subsection{Primary Research Question}
 How does quantization level affect the throughput a consumer GPU can sustain under continuous LLM inference, and can steady-state performance be predicted from early execution telemetry to guide edge--cloud placement decisions?
 
@@ -949,6 +952,7 @@ doi: 10.1145/2812803.
 \end{thebibliography}
 
 \section*{Authors Profile}
+\small
 \textbf{Muhammad Faheem} (23i-0728) is an undergraduate student in the Bachelor of
 Science in Computer Science programme at FAST-NUCES, Islamabad. He is the Primary
 Researcher for Group G12 in Cloud Computing Section A. His work on this project
