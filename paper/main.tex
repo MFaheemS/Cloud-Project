@@ -42,7 +42,9 @@ FAST-NUCES, Islamabad}}
 \maketitle
 
 \begin{abstract}
-When edge--cloud schedulers decide whether to execute large language model (LLM) queries locally or offload them to remote clusters, they rely on a critical metric: the local device's service rate. Systems engineers almost universally profile this rate using a 60-second benchmark on cool, idle silicon. On consumer-grade edge GPUs, that baseline is a mirage. Continuous decoding quickly drives unbuffered hardware into aggressive thermal throttling. Crucially, core temperature---the primary health signal queried by orchestrators---stabilizes within two minutes, masking ongoing throughput degradation that continues for fifteen minutes. In our empirical benchmarks on an NVIDIA RTX~3050 Laptop GPU, continuous execution degrades decode throughput by up to 42.9\%. Strikingly, the 21.4\% cold-start speed advantage of 4-bit over 8-bit quantization for a 1.5B model evaporates entirely at thermal equilibrium (settling at 66.2 versus 66.8~\tps{}, $p=0.32$), while 8-bit retains a 10.5-point accuracy lead on CommonsenseQA. Temperature reaches within 1\degC{} of its plateau when only 11--19\% of throughput loss has occurred. To prevent queue explosion caused by stale rates, we formulate a two-parameter asymptotic decay estimator. Fitting across 300~s cuts steady-state prediction error from 51.1\% down to 10.5\%, beating 300-s snapshot averages (18.1\%). In trace simulations, dispatching at 60-s rates leaves 264--507~s of unserved backlog within 15 minutes. Static profiling overstates sustainable edge capacity, setting offloading up for failure.
+The placement of LLMs at the edge vs the cloud is primarily determined by a device's throughput. Throughput is often determined when the device is at its coolest and idlest. Consumer grade GPUs have a tendency to degrade their throughput during sustained operation due to self-throttling. The device self-throttling happens long before temperature is actually monitored. Cold-start measurements done at 15 minutes of an NVIDIA RTX 3050 Laptop GPU revealed a 42.9\% drop in decode throughput. At cold-start a 1.5 billion parameter model with 4-bit quantization had a 21.4\% faster speed advantage over a 1.5 billion parameter model with 8-bit quantization. After the model reached thermal equilibrium the speeds were 66.2 and 66.8~\tps{} respectively ($p=0.32$). At thermal equilibrium the 8-bit quantization still had an advantage of 10.5 in CommonsenseQA accuracy. At thermal equilibrium the model had only lost about 11--19\% of its throughput from its cold start state.
+
+Fitted first-order decay models show great improvement over steady-state prediction from 60-s or 300-s measurements. When fit to 300~s, the model reduced prediction error from 51.1\% to 10.5\%, compared to 18.1\% for a raw 300-s measurement. When fit to 60~s, it reduces error to 17.9\%, but this model is sensitive to the length and bounds of the fitting window. In a trace-driven simulation, loading the device at its 60-s benchmark rate leaves 264--507~s of unservable work after 15 minutes. Short-run benchmarks can therefore materially overstate sustainable edge capacity and mislead edge--cloud placement decisions.
 
 Reproducibility: The code and reproducibility materials for this study are
 publicly available at: \url{https://github.com/MFaheemS/Cloud-Project}
@@ -55,45 +57,41 @@ quantization, inference placement, sustained performance
 
 % =====================================================================
 \section{Introduction}
-Serving large language models (LLMs) on edge hardware slashes cloud hosting costs, cuts network round-trips, and keeps sensitive user inputs strictly private~\cite{shi2016edge,zhou2019edgeintel,zheng2025edgellm,qu2025mei}. In hybrid edge--cloud architectures, schedulers decide whether to execute a query locally or offload it to the cloud based on an estimate of the local service rate. Typically, system designers capture this baseline once from a brief sixty-second benchmark run on an idle, cool GPU. If performance degrades under sustained operation, however, that nominal rate turns stale, quietly routing far more requests to the edge than silicon can physically handle.
+There is an interest in edge and on device computing of LLMs for cost saving data and privacy protection~\cite{shi2016edge,zhou2019edgeintel,zheng2025edgellm,qu2025mei}. With that computing placement decisions need to happen on a per request basis between cloud and edge. Such decisions depend on a service rate estimate for a given edge device. The estimation of such a rate is done once using a benchmarking technique, for example, running on an idle system. If device performance fluctuates with constant load, suboptimal edge placement will happen because of a stale performance estimate.
 
-We dissect this failure mode on thermally constrained consumer GPUs. We specifically investigate how model quantization interacts with sustained decode speed, since low-bit integers are the primary mechanism for fitting multi-billion parameter models into consumer VRAM~\cite{jacob2018quant,zhu2024compression,lin2025awq}. Prior literature evaluates quantization almost exclusively under brief bursts. We ask whether quantization speedups survive continuous execution, and whether early execution telemetry can project steady-state capacity to guide offloading decisions.
+Failure mode characterization of thermally throttled consumer GPUs is explored. This work evaluates the trade-off between the sustain decode throughput and quantization level in order to better facilitate the deployment of large language models on edge devices with restricted memory~\cite{jacob2018quant,zhu2024compression,lin2025awq}. In this study, we investigate the predictability of eventual performance throughput based on the earlier portion of the run, thereby providing a better mechanism to replace cold-start rates for placement decisions.
 
-This paper makes four contributions:
+We present four primary contributions:
 \begin{enumerate}
-  \item \textbf{Continuous empirical profiling:} We document sustained decode degradation reaching 26.2--42.9\% across three fully GPU-resident Qwen2.5 models, where 4-bit and 8-bit variants converge to an identical throughput floor (Section~\ref{sec:res-sustained}).
-  \item \textbf{Decoupling thermal and decode dynamics:} We show that reported core temperature stabilizes 5--12 times faster than token throughput, making raw temperature a misleading health metric (Section~\ref{sec:res-temp}).
-  \item \textbf{Accuracy replication and extension:} We replicate the edge benchmarks of Husom et al.~\cite{husom2025sustainable} on dedicated GPU silicon, adding 1.5B Q8\_0 and FP16 precisions previously omitted due to memory limits (Section~\ref{sec:res-repro}).
-  \item \textbf{Early-window asymptotic predictor:} We formulate a two-parameter exponential decay estimator that predicts steady-state capacity from brief initial telemetry, evaluating its sensitivity and offloading queue impact (Sections~\ref{sec:res-ablation}--\ref{sec:res-placement}).
+  \item A series of cold-start controlled throughput measurements with sustained loads on three configurations of fully GPU-resident Qwen2.5, demonstrating that decode throughput drops 26.2 to 42.9\% and converges to a common throughput floor (Section~\ref{sec:res-sustained}.
+  \item Evidence showing that during throughput loss, GPU temperature reaches steady state 5 to 12 times faster than decode throughput, making raw temperature an uninformative metric (Section~\ref{sec:res-temp}.
+  \item A faithful reproduction of the accuracy results of Husom et al.~\cite{husom2025sustainable} on dedicated hardware, extended to the 1.5B Q8\_0 and FP16 configurations not evaluated in the original single-board study (Section~\ref{sec:res-repro}.
+  \item A two-component steady-state estimator evaluated using an ablation and sensitivity study, accompanied by trace-driven queuing evaluations on edge request backlogs (Sections~\ref{sec:res-ablation}--\ref{sec:res-placement}.
 \end{enumerate}
 
-% =====================================================================
 \section{Problem and Motivation}
-Hardware throttles. When an edge GPU generates tokens continuously, silicon heats up until dynamic thermal management dials back the core clock to protect circuits. The device does not crash or raise operating system errors; it simply slows down. Because core temperature quickly plateaus at its factory ceiling (e.g., 88.5\degC{}), external schedulers see normal operational status while actual token throughput drops by nearly half.
 
-Weight quantization (shrinking weights to 4-bit or 8-bit integers) is standard practice in edge intelligence because it reduces memory footprint and boosts bandwidth-bound decoding speeds. Yet researchers evaluate quantization gains almost exclusively under brief, bursty runs. These short tests fail to reveal whether quantization advantages survive continuous execution. When clock frequencies plunge, does 4-bit execution preserve its speed edge over 8-bit? Our experimental data shows that it does not.
+Continuous usage of a consumer GPU causes the power and thermal control units to kick in, which leads the operating clock of the GPU to slow down. While the GPU remains available for work and may even report a constant temperature, its capacity for work can significantly diminish after only a short time. This means that if you make an assignment decision based on a measurement of a GPU while it is still cool, you might regret that decision in only a few minutes because the assignment can fail without any obvious reason.
 
-This breakdown hits distributed edge--cloud systems hard. Offloading frameworks rely directly on device cost and latency formulas to balance workloads~\cite{mao2017mec,kang2017neurosurgeon,li2020edgeai}. If a scheduler assumes static throughput based on a cold benchmark, it keeps pumping jobs into a throttling device. Queues explode, latency deadlines fail, and offloading triggers far too late.
+Reducing a model’s memory footprint is a key element of designing efficient inference systems for the edge. Reducing memory size typically leads to higher system throughput for smaller jobs, however it is important to understand the impacts over the long run and at different quantization levels. Simply using short latency or throughput measurements will not reveal if a quantization scheme actually offers the purported edge over the course of a longer inference workload. Similarly, it will not indicate if different quantization schemes will have equivalent performance once the system is resource constrained.
 
-% =====================================================================
-\section{Research Questions and Objectives}
+Offloading framework models of local and remote execution cost assume a local service rate to determine where to place services. The issue is an overestimated rate will result in an unacceptable level of latency as well as growth in service queues and delays in offloading to the cloud. S\section{Research Questions and Objectives}
 \subsection{Primary Research Question}
 How does quantization level affect the throughput a consumer GPU can sustain under continuous LLM inference, and can steady-state performance be predicted from early execution telemetry to guide edge--cloud placement decisions?
 
-\subsection{Operational Objectives}
-We tackle this question across four specific technical objectives:
+\subsection{Objectives}
+We address this question through four targeted objectives:
 \begin{enumerate}
-  \item \textbf{Continuous empirical profiling:} Measure peak and steady-state decode throughput, joules per token, and thermal time constants across model scales and quantization tiers on consumer GPU silicon.
-  \item \textbf{Decoupling clock throttling from thermal saturation:} Isolate core clock degradation from temperature rise to establish why quantization speedups collapse under load.
-  \item \textbf{Formulating an early-window asymptotic predictor:} Build and evaluate a two-parameter exponential decay estimator that projects terminal service rates from brief initial telemetry traces.
-  \item \textbf{Trace-driven offloading simulation:} Model edge queue backlog growth under static-benchmark dispatching versus estimator-guided admission control.
+  \item Quantify burst and sustained throughput, energy per token, and thermal heating and cooling dynamics across model scales, quantization levels, and GPUs.
+  \item Explain why quantization advantages disappear by separating clock throttling from temperature rise.
+  \item Develop and validate an estimator for steady-state throughput from brief initial telemetry traces.
+  \item Evaluate offloading placement policies driven by this predictor against constant-rate and temperature-reactive heuristics.
 \end{enumerate}
-Section~\ref{sec:objectives} reviews our findings against each objective.
+Section~\ref{sec:objectives} states how far the present results meet each objective.
 
-% =====================================================================
 \section{Literature Review}
 \label{sec:lit}
-Edge architectures push computation near data sources to minimize latency, reduce bandwidth overhead, and safeguard user privacy~\cite{shi2016edge,zhou2019edgeintel}. Surveys on edge LLMs emphasize that memory capacity, computational throughput, and thermal budgets are the dominant constraints, with weight quantization widely regarded as the primary solution~\cite{zheng2025edgellm,qu2025mei}. Prior literature directly related to our problem spans four main domains. Table~\ref{tab:lit} categorizes these studies by problem framing, setup, metrics, and key limitations relative to continuous load.
+Moving data processing closer to sources at the edge saves on data bandwidth costs, decreases response latency, and preserves prompt privacy~\cite{shi2016edge,zhou2019edgeintel}. Surveys on edge LLMs identify memory, compute throughput, and energy constraints as the binding factors for practical deployment, treating quantization as an indispensable enabler~\cite{zheng2025edgellm,qu2025mei}. Prior literature most relevant to our investigation spans four main domains. Table~\ref{tab:lit} summarizes these works across their evaluation setups, key findings, and specific limitations under continuous load.
 
 \begin{table}[!t]
 \centering
@@ -135,41 +133,44 @@ Splitwise~\cite{younesi2025splitwise} & $\times$ & $\times$ & Adapts to bandwidt
 \end{table}
 
 \subsection{Edge LLM Measurement Studies}
-Recent edge LLM measurement efforts highlight the tight physical bounds of on-device inference. Edge-LLM-Bench~\cite{le2026edgellmbench} paired a Raspberry~Pi~5 with a Hailo-10H NPU, demonstrating a 51\% system power reduction but negligible token throughput acceleration on small models. Similarly, MELT~\cite{laskaridis2024melt} tested mobile models across Android, iOS, and Jetson boards, identifying battery depletion and junction heating as fundamental blockers to continuous local execution. Commercial SoC behavior was mapped by Xiao et al.~\cite{xiao2026pockets}, who profiled latency, launch overhead, and battery drain across mobile chips, while Guo et al.~\cite{guo2025mobile} compared 4-, 6-, and 8-bit quantization under concurrent execution.
+Edge-LLM-Bench~\cite{le2026edgellmbench} tests six large language models (LLMs) on a Raspberry Pi 5 combined with a Hailo-10H Neural Processing Unit (NPU). In these experiments, it finds that using the NPU reduces power by 51%, with no impact on small-model token generation speeds.
 
-Profiling across Jetson generations, Hydra~\cite{taherin2026hydra} showed that while lower precision reduces DRAM traffic, it fails to scale power consumption monotonically. Do et al.~\cite{do2026chat} uncovered runtime-dependent anomalies on Jetson Orin and Thor: unoptimized 4-bit execution paths actually ran slower than 16-bit baselines, with token energy swinging sevenfold across software runtimes. Complementary benchmarking efforts like Renney et al.~\cite{renney2026cloudedge} and the MLPerf Inference benchmark~\cite{reddi2020mlperf} standardize cross-hardware evaluation procedures.
+In a similar spirit, MELT~\cite{laskaridis2024melt} performs benchmarking on iOS and Android devices, as well as on Jetson devices. Their work confirms the view that continuous on-device large language model operation is currently not viable due to issues around device battery life and the device's operating temperature. Xiao et al.~\cite{xiao2026pockets} also take a similar approach to benchmarking, this time on mobile devices with SoC. Finally, Guo et al.~\cite{guo2025mobile} examine 4-, 6-, and 8-bit quantization with varying instances, again on Android devices.
 
-Yet across these studies, authors measure throughput exclusively as an aggregate rate over short bursts. While several works observe thermal saturation~\cite{le2026edgellmbench,laskaridis2024melt}, they treat heat as a fixed hardware barrier rather than tracking how quantization speedups degrade over time. None investigates whether the throughput gap between low- and high-bit models survives sustained execution.
+In Hydra~\cite{taherin2026hydra}, authors examine different metrics across several categories (i.e. model type, generation type, format type). They find that while quantization reduces memory traffic and energy, there is no corresponding reduction in power consumption. In the same way, Do et al.~\cite{do2026chat} show on Jetson Orin and Thor that 4-bit quantization does not necessarily reduce energy and time and can, in certain circumstances, increase both. Lastly, Renney et al.~\cite{renney2026cloudedge} have performed benchmarks for accelerating different systems on different boards, and have provided rules that ensure the benchmarking of these disparate systems is comparable. All of these benchmarking studies highlight that edge computing systems suffer from limitations that do not allow for simple aggregate throughput measures for a given configuration. Some benchmarking work addresses the systems' thermal limits by focusing on whether it is a limitation or a stability constraint. However, it does not explore how the configuration's performance holds up over long term operation.
 
 \subsection{Energy and Quantization Trade-offs}
-In the baseline study by Husom et al.~\cite{husom2025sustainable}, the authors evaluated 28 quantized models in Ollama across five datasets on a 4\,GB Raspberry~Pi~4, recording energy with external AC power meters alongside accuracy and latency. However, their test runner omitted evaluations of 1.5B models above 4-bit precision due to device memory constraints, leaving higher quantization tiers unmeasured (Section~\ref{sec:res-repro}). At datacenter scale, Samsi et al.~\cite{samsi2023words} quantified LLaMA energy consumption on V100 and A100 GPUs, while Luccioni et al.~\cite{luccioni2024power} showed that general-purpose generative models consume orders of magnitude more power per query than specialized task models. Wilhelm et al.~\cite{wilhelm2025ept} championed energy-per-token as an essential serving metric, which we adopt in Section~\ref{sec:res-sustained}.
+Husom et al. evaluated 28 models quantized to various degrees, using the Ollama tool to run them on a Raspberry Pi 4 with 4GB of RAM on 5 different datasets, while collecting data on energy, accuracy and latency. For their experiment, they chose to only collect data on the 1.5B model above 4 bits on that device. This left an area of the quantization ladder unmeasured. Samsi et al. \cite{samsi2023words} benchmarked energy used on V100 and A100 GPUs during inference with LLaMA models, while Luccioni et al. \cite{luccioni2024power} found that general-purpose generative models take an order of magnitude more energy during inference than models built to accomplish a single, specific task. Wilhelm et al. \cite{wilhelm2025ept} introduced energy per token metrics in addition to accuracy metrics. 
 
-Quantization schemes are predominantly judged by instantaneous acceleration: AWQ~\cite{lin2025awq} achieves 3--4$\times$ speedups across edge hardware, and llm.npu~\cite{xu2025npu} offloads prompt prefill to mobile NPUs for a 22.4$\times$ speedup. FlexQuant~\cite{liu2025flexquant} dynamically switches bit-widths during generation using perplexity entropy to deliver 1.3$\times$ acceleration with negligible accuracy loss. Across all these efforts, researchers evaluate speedups on the implicit assumption that momentary burst performance reflects sustainable throughput. None analyzes what happens when continuous load pushes hardware into severe thermal throttling.
+The metrics collected and reported in \ref{sec:res-sustained} (which refers to energy) shows an important aspect of a quantization method’s efficacy; its speed. Activation-aware weight quantization methods report 3-4 $\times$ acceleration on edge platforms \cite{lin2025awq}. In \cite{xu2025npu}, llm.npu offloads the prefill operation of generation to NPUs on mobile devices to get 22.4 $\times$ speed on prefill. FlexQuant \cite{liu2025flexquant} shifts between different quantization bit-widths during the generation operation and achieves 1.3 $\times$ speed improvement, with minimal effect on the generation accuracy. FlexQuant is unique in that the shifting logic for the bit-widths is in the model itself. The researchers for all the aforementioned techniques assume the measured inference speed is sustained during normal operating conditions and no one evaluates that assumption during operation with continuous work loads.
 
 \subsection{Thermal- and Power-Aware Management}
-Dynamic thermal management (DTM) throttles processor clocks as silicon junction temperatures approach hardware limits, protecting circuitry without requiring bulky worst-case cooling~\cite{brooks2001dtm}; our work investigates this precise mechanism during continuous LLM decoding. GPU dynamic voltage and frequency scaling (DVFS) has been extensively explored for energy reduction~\cite{mei2017dvfs}, and Han et al.~\cite{han2025dvfs} modeled DNN inference latency as a function of clock frequency. While their models map clock drops to latency inflation, they treat core clock as an externally fixed control input, whereas under thermal stress the clock drifts autonomously.
-
-For serving clusters, Kakolyris et al.~\cite{kakolyris2024slo} and GreenLLM~\cite{liu2025greenllm} tune GPU operating frequencies per phase, reducing energy consumption by 22.8--45.5\% under latency SLOs. POLCA~\cite{patel2024polca} leverages power headroom to pack 30\% more servers into inference clusters, and TAPAS~\cite{stojkovic2025tapas} places and scales LLM instances using historical thermal logs. While TAPAS acknowledges that quantization trades accuracy for thermal headroom, it relies on datacenter cooling infrastructure that consumer devices completely lack. Furthermore, Benoit-Cattin et al.~\cite{benoitcattin2020thermal} observed similar thermal phenomena for CNNs on Raspberry~Pi~4B boards, where uncooled inference throttled within seconds and ambient shifts between 22\degC{} and 36\degC{} altered throughput by 27.7\%. In contrast to runtime DVFS controllers, our approach extracts sustained throughput ahead of time from an initial cold-start window to inform offloading schedulers.
+Lower performance due to dynamic thermal management during worst-case power consumption cooling is explored in the paper on consumer GPUs. Previous GPU DVFS and related energy management literature and studies exist and the focus of the work of others has been on GPU-based DNN inference latency, in particular with models and systems addressing frequency and latency, but these assume fixed frequency. During thermal management, frequency changes as a function of time and that is not addressed by those models. Systems including POLCA, TAPAS, and GreenLLM address LLM inference systems for power consumption management and for throughput optimization while meeting performance goals by leveraging system control and the adjustment of parameters like quantization. Unlike these systems, the proposed method estimates the performance of the system once with cold start and applies the correction to account for sustained system throughput and system performance at the level of the chosen quantization. Other researchers also identified similar issues of thermal management before the era of LLMs; Benoit-Cattin et al. demonstrated the same issues of sustained performance for inference on Raspberry Pi, with cooling, and demonstrated the same with variations of the same performance measures due to the variation of temperature. Systems with thermal management are either dedicated to the optimization of datacenters that rely on equipment with advanced controls unavailable to consumer systems or the thermal management systems are designed for on-demand use, however, they don’t consider whether the proposed system performance measure for the chosen system is even attainable while in operation.
 
 \subsection{Edge--Cloud Placement and Offloading}
-Mobile edge computing models task offloading as a joint optimization problem balancing network communication latency against local execution speed~\cite{mao2017mec}. Early frameworks like Neurosurgeon~\cite{kang2017neurosurgeon} partitioned neural networks between mobile devices and the cloud at layer granularity using static latency models. Edgent~\cite{li2020edgeai} coupled device--edge partitioning with early-exit mechanisms, deploying regression models under stable bandwidth and online change-point detection under network fluctuations. Splitwise~\cite{younesi2025splitwise} extended partitioning to transformers, splitting attention heads and feed-forward blocks with Lyapunov reinforcement learning to maintain stability under erratic network bandwidth. Recent surveys by Qu et al.~\cite{qu2025mei} capture emerging offloading heuristics.
+In mobile edge computing, offloading is modeled as an joint optimization decision over communication and computation, where local execution is described by the computation model of the device \cite{mao2017mec}.
 
-All these systems, however, assume local execution capacity is time-invariant, predicting device latency from static initial benchmarks. None accounts for the steep throughput decay that occurs under continuous query arrivals. In our measurements, a standard 60-s profile overshoots sustainable capacity by up to 75.0\% within minutes (Section~\ref{sec:res-ablation}).
+Neurosurgeon \cite{kang2017neurosurgeon} splits DNNs between mobile device and cloud using latency and energy models of each layer at the granularity of a layer. Similarly, Edgent \cite{li2020edgeai} also splits at the granularity of a layer using device edge partitioning. Additionally, early exit is also included, with latency estimation models. Edgent is based on regression if bandwidth is stable, and change-point estimation if the bandwidth varies. 
+
+Splitwise \cite{younesi2025splitwise} extends the work on LLMs to split transformer layers at the level of attention heads and feed-forward blocks with Lyapunov-assisted reinforcement learning (which remains stable under varying bandwidth). Additionally, studies of mobile edge computing for LLMs, including caching, training and inference, at the edge, are also explored \cite{qu2025mei}. The systems mentioned above either assume bandwidth is known and either provide static device models or dynamically adapt. Our analysis of related work has revealed no other systems that treat the device's service rate as a function of how long the device has been in a service request state. 
+
+From our tests ((Section~\ref{sec:res-ablation}), we observed that after a 60 second device profile, there is a device rate sustainability that drops by as much as 75.0% in as little as several minutes.
 
 % =====================================================================
+
 \section{Research Gap}
 \label{sec:gap}
-Our analysis highlights four key gaps in the existing literature, which our empirical results directly address:
+The review identifies four gaps, each supported by a measurement reported in Section~\ref{sec:results}.
 
-\emph{Absence of sustained-load quantization analysis.} Existing quantization benchmarks~\cite{husom2025sustainable,taherin2026hydra,guo2025mobile,do2026chat} evaluate models in quick bursts and publish aggregate throughput figures. Studies that examine continuous load~\cite{le2026edgellmbench,laskaridis2024melt} do not compare multiple quantization tiers once thermal limits take effect. On our testbed, the initial 21.4\% speed advantage of Q4\_K\_M over Q8\_0 completely disappears within 15 minutes of uninterrupted execution.
+\emph{No dimension of quantization for sustained-load.} All of the studies with the comparison of different quantization levels \cite{husom2025sustainable,taherin2026hydra,guo2025mobile,do2026chat} have reported metrics with different configurations, and do not break down metrics on a per-configuration basis as the quantization levels are run in a steady state, or at a specific load over a sustained period of time \cite{le2026edgellmbench,laskaridis2024melt}. Even on our device, the 21.4% improvement over Q8_0 with a cold-start at Q4_K_M was completely lost within 15 minutes at steady load.
 
-\emph{Thermal metrics mask throughput collapse.} Typical thermal management systems~\cite{brooks2001dtm,stojkovic2025tapas,patel2024polca} monitor temperature as a proxy for operational health. In our runs, however, GPU temperature reaches a stable plateau 5--12 times faster than token throughput. The card lingers at 87--89\degC{} while decode speed falls by another 23--31\%, meaning temperature telemetry creates a false impression of stability.
+\emph{Temperature reveals the loss.} Thermal and power managers Act on temperature and power. Here, throughput changes in 5--12 times slower than the settling time of temperature. During this time, 1.5B models incur a 23--31\% throughput loss. In fact, throughout the period where 1.5B models lose 23--31\% throughput, the temperature is practically stagnant between 87 and 89. Thus, throughput, and not temperature, loses its utility.
 
-\emph{Schedulers rely on stale throughput baselines.} Task-offloading frameworks~\cite{kang2017neurosurgeon,li2020edgeai,younesi2025splitwise} adapt dynamically to network bandwidth and queue depths, but assume local execution speed remains static. In reality, a standard 60-s profile overshoots true steady-state throughput by 35.4--75.0\%, quickly inducing severe request backlogs.
+Stale rates effect placement. Systems for offloading computations, e.g., \cite{kang2017neurosurgeon,li2020edgeai,younesi2025splitwise}, predict the latency for the device based on an estimation of network and device bandwidth using models. None of them, however, predicts the rate for the configuration. In our runs, the system over-estimated the rate by 35.4-75.0 percent after 60 seconds of profiling.
 
-\emph{Incomplete quantization ladders in prior baselines.} The baseline study by Husom et al.~\cite{husom2025sustainable} could not evaluate 1.5B models beyond 4-bit precision due to the 4\,GB memory limit of their Raspberry~Pi~4. This left a crucial region of the quantization design space unexamined; our experiments show that 8-bit quantization yields a 10.5-point accuracy gain on CommonsenseQA with zero long-term throughput penalty under continuous load.
+A baseline constraint. Husom et al. didn't provide results for models larger than 1.5B with greater than 4 bits, thus their suggestions on the largest models are not fully comprehensive. The region with no data still has a potential gain of 10.5 on CommonsenseQA.
 
-To the best of our knowledge, no prior study has evaluated how thermal saturation affects the relative speedups of quantized models or developed an early-window predictor to prevent offloading failures.
+The field is in a position where the impacts of quantization on device service rates remain unexplored, particularly in the context of post-placement cold start services.
 
 \section{Methodology}
 \label{sec:method}
@@ -394,7 +395,7 @@ the accuracy cost of Q4\_K\_M is task-dependent.
 \subsection{Sustained-Load Behaviour}
 \label{sec:res-sustained}
 Every fully GPU-resident configuration loses substantial throughput under
-continuous load (Table~\ref{tab:sustained}, Fig.~\ref{fig:sustained}). Losses
+continuous load (Table~\ref{tab:sustained}, Fig.~\ref{fig:sustained}. Losses
 range from 26.2\% for the 0.5B model to 42.9\% for 1.5B Q4\_K\_M. In each case
 the SM clock falls from 1575--1747~MHz in the first minute to between 832 and
 1181~MHz, and software thermal slowdown is asserted from 52--80~s onwards, in
@@ -548,7 +549,7 @@ baseline.
 
 \subsection{Sensitivity of the Estimator}
 \label{sec:res-sensitivity}
-The 60-s result depends on the settings of the fit (Table~\ref{tab:sens}). Error
+The 60-s result depends on the settings of the fit (Table~\ref{tab:sens}. Error
 is not monotonic in the window length: windows of 30 and 45~s give 49.1\% and
 45.2\%, and windows of 90 and 120~s give 94.9\% and 112.9\%, worse than the
 baseline, because the unconstrained fit returns physically impossible asymptotes
@@ -621,47 +622,114 @@ Measured $y_\infty$ & 0.3 & 1.1   & 1.9 \\
 \end{table}
 
 % =====================================================================
-
-
-% =====================================================================
 \section{Discussion}
 \label{sec:discussion}
 \subsection{Quantization Under Sustained Load}
-Our findings show that the throughput advantage used to justify aggressive 4-bit quantization is an artifact of cold silicon. Once thermal equilibrium is reached, 4-bit and 8-bit variants of the 1.5B model produce identical token throughput, whereas 8-bit retains a decisive 10.5-point accuracy advantage on CommonsenseQA. For continuous inference on consumer GPUs, choosing 4-bit quantization solely for speed is an invalid strategy. The remaining arguments for 4-bit execution are restricted to VRAM footprint and a modest 4.9\% energy savings per token. On TruthfulQA, accuracy differences remain negligible, demonstrating that accuracy trade-offs are task-specific.
+On this device the throughput advantage that motivates aggressive quantization
+is a property of the cold device, not of the configuration. At equilibrium the
+4-bit and 8-bit 1.5B models deliver statistically indistinguishable throughput,
+while the 8-bit model scores 10.5 percentage points higher on CommonsenseQA.
+For sustained service on this GPU, choosing Q4\_K\_M for speed is therefore not
+justified; the remaining reasons to choose it are its smaller memory footprint
+and a modest energy advantage (4.9\% less GPU energy per token at steady state).
+On TruthfulQA the two are equally accurate, so the trade-off is task-dependent.
 
-Our telemetry reveals why this convergence occurs. All three GPU configurations settle into a narrow thermal-power window of 88.4--88.5\degC{} and 34.4--37.4\,W, with thermal throttling active in over 90\% of samples. The hardware provides whatever compute throughput that thermal envelope permits. The 0.5B model sustains a higher clock because its smaller matrix multiplications consume less dynamic power per cycle. A compelling hypothesis for why 4-bit loses its edge is arithmetic overhead: while 4-bit weights reduce memory bus traffic, dequantizing packed nibbles requires extra arithmetic instructions. When thermal throttling starves arithmetic units, this decompression overhead nullifies memory-bandwidth savings. Validating this hypothesis requires clock-locked experiments (Objective~2).
+The data indicate why the floor is shared. All three GPU-resident runs settle at
+88.4--88.5\degC{} and 34.4--37.4~W, with thermal slowdown asserted in more than
+90\% of samples. The device delivers whatever throughput that thermal envelope
+allows: the 0.5B model, which needs less power per clock, holds a higher clock
+than the 1.5B models. A plausible explanation for the loss of Q4's advantage is
+that Q4\_K\_M reads fewer bytes per token than Q8\_0 but spends more arithmetic
+on unpacking block-quantized weights, so throttling, which removes arithmetic
+capacity, erodes its advantage first. This is a hypothesis; testing it requires
+clock-locked runs (Objective~2).
 
 \subsection{Implications for Benchmarking and Placement}
-Standard 60-second profiling overestimated sustainable edge throughput by 35.4--75.0\% across our testbed, with error magnitude varying by quantization tier. Benchmarks intended for distributed offloading must report sustained throughput alongside time-to-settle, rather than reporting transient burst peaks. Core temperature is unsuited as a control signal: it hits steady state within two minutes while decode speed continues to erode, because internal DTM sacrifices clock frequency to hold temperature at safe thresholds~\cite{brooks2001dtm}. In offloading systems, trusting cold benchmarks causes massive queue backlogs within a quarter of an hour. Projecting decay over a 300-s trace reduces prediction error to 10.5\%, though a 23.3\% worst-case error suggests that offline estimators should be paired with dynamic runtime feedback.
+A 60-s measurement overstated the sustained rate by 35.4--75.0\% in our runs, and
+the size of the error depended on quantization level. Benchmarks used for
+placement should therefore report a sustained rate and the time taken to reach
+it, not only a peak. Temperature is unsuitable as a proxy: it is nearly constant
+after the first two minutes while throughput is still falling, because dynamic
+thermal management holds temperature near its limit by giving up
+performance~\cite{brooks2001dtm}. The trace-driven calculation shows what the error means
+operationally: a policy that trusts the 60-s rate accumulates minutes of backlog
+within a quarter of an hour. Extrapolating a decay fitted to 300~s reduces the
+error of an equally long plain measurement from 18.1\% to 10.5\%, but a residual
+worst-case error of
+23.3\% means the estimate should be combined with run-time feedback rather than
+used alone.
 
 \subsection{Status of the Objectives}
 \label{sec:objectives}
-Objective~1 is accomplished across two model scales and three quantization tiers on our primary GPU, complete with energy-per-token and thermal time constants; a secondary GPU remains for future evaluation. Objective~2 remains partially open: while empirical data strongly points to a thermal dissipation barrier, isolating core frequency from thermal state requires clock-locking firmware. Objective~3 is met and supported by our sensitivity benchmarks. Objective~4 is validated through our trace-driven queuing model and thermal analysis; end-to-end deployment in an online scheduler remains ongoing work.
+Objective~1 is met for two model sizes and three quantization levels on one GPU,
+including energy per token and heating and cooling time constants; the second
+GPU has not yet been measured. Objective~2 is not yet addressed: the observations
+above are consistent with a power- and thermal-limited operating point, but
+separating clock from heat requires clock-locked runs. Objective~3 is met, with
+the sensitivity reported in Section~\ref{sec:res-sensitivity}. Objective~4 is
+addressed only by the trace-driven backlog calculation and the temperature
+analysis of Section~\ref{sec:res-temp}; a full comparison of placement policies
+remains to be done.
 
 % =====================================================================
 \section{Limitations}
-Our conclusions are bounded by several experimental constraints:
+This study is subject to several constraints:
 \begin{enumerate}
-  \item \textbf{Silicon diversity and ambient environment:} Tests were conducted on a single consumer GPU (NVIDIA RTX 3050 Laptop GPU, 4\,GB) in an ambient office environment without chamber temperature control. Ambient shifts can notably alter edge throughput~\cite{benoitcattin2020thermal}.
-  \item \textbf{Trial repetitions:} Each 15-minute continuous run was executed once. Reported variance captures query-to-query fluctuations within a run rather than inter-day environmental drift.
-  \item \textbf{Estimator generalization:} The decay estimator was evaluated across three configurations; window thresholds and $\tau$ search bounds were tuned on the same traces without an independent validation set.
-  \item \textbf{Steady-state definition:} Averaging throughput after 700~s may include minor residual drift; for 1.5B Q8\_0, a full-trace exponential fit places the true asymptote 6.7\% below this empirical average.
-  \item \textbf{Workload scope:} We tested a single model family (Qwen2.5) with fixed 128-token outputs and unit batching. Larger architectures (3B--7B) and batched serving remain untested.
-  \item \textbf{Memory offload confounding:} The 1.5B FP16 configuration exceeded local VRAM, causing Ollama to offload layers to system RAM and obscuring pure thermal effects.
-  \item \textbf{Power instrumentation:} Power metrics reflect GPU board telemetry logged via NVML, omitting host system overheads.
-  \item \textbf{Queue dynamics:} Our fluid model assumes a continuously saturated device; real workloads experience intermittent lulls that permit partial thermal recovery.
+  \item \textbf{Hardware and environment:} measurements come from a single
+        consumer GPU (NVIDIA RTX 3050 Laptop GPU, 4\,GB) without thermal-chamber
+        control, and ambient temperature was not recorded. Ambient temperature
+        alone can change edge throughput substantially~\cite{benoitcattin2020thermal}.
+  \item \textbf{Repetitions:} each sustained-load configuration was run once.
+        Standard deviations describe request-to-request variation within a run,
+        not run-to-run variation.
+  \item \textbf{Estimator validation:} the estimator is evaluated on three
+        configurations. Its window lengths and $\tau$ grid were set and evaluated
+        on the same runs without held-out data, and its 60-s result is sensitive
+        to both (Table~\ref{tab:sens}.
+  \item \textbf{Ground truth:} the mean after 700~s may still contain residual
+        decay; for 1.5B Q8\_0 the asymptote of a fit to the full run lies 6.7\%
+        below that mean.
+  \item \textbf{Workload diversity:} two sizes of one model family were tested
+        with a fixed prompt, 128 output tokens, and one request at a time. The
+        reproduction covers two of the baseline's 28 models and two of its five
+        datasets; larger models (3B--7B) and batched serving remain untested.
+  \item \textbf{Confounded FP16:} the FP16 run changes precision and CPU/GPU
+        residency together.
+  \item \textbf{Energy scope:} energy is GPU board power from NVML and excludes
+        the rest of the system.
+  \item \textbf{Placement model:} the backlog calculation uses traces from a fully
+        loaded device; a partially loaded device would run cooler, and cloud
+        latency and cost are not modelled.
 \end{enumerate}
 
 % =====================================================================
 \section{Future Work}
-Immediate next steps involve repeating trials across varying ambient conditions, benchmarking an 8\,GB RTX 4070 Laptop GPU to test unconstrained FP16 execution, and running clock-locked trials to isolate arithmetic dequantization penalties. The decay estimator can also be refined: bounding parameters to physically plausible limits reduces 300-s error to 8.8\% (worst-case 15.7\%), while a biexponential decay model cuts full-trace error to 3.6\%. We plan to integrate this estimator into an edge--cloud offloading simulator to compare static, temperature-reactive, and decay-informed dispatch policies under bursty production traffic.
+The immediate next steps are five repetitions per configuration with recorded
+ambient temperature; a second GPU (RTX 4070 Laptop, 8\,GB), which also allows an
+FP16 run without CPU offload; a 3B model; and clock-locked runs to test the
+mechanism behind the shared floor (Objective~2). The estimator can be made more
+robust: a fit constrained to physically possible values reduces the mean error
+across fitting windows from 41.3\% to 31.9\% and the 300-s MAPE to 8.8\% (worst
+case 15.7\%), and a two-exponential form fitted to the full runs reduces the
+largest per-configuration error from 6.7\% to 3.6\%. These variants need
+held-out evaluation before they replace the current form. We also plan to
+integrate the estimator into an edge--cloud admission and offloading simulator,
+building on device--edge partitioning frameworks~\cite{kang2017neurosurgeon,li2020edgeai},
+to compare constant-rate,
+temperature-reactive, and estimator-driven policies (Objective~4), and to extend
+the protocol to unified-memory and NPU-based edge devices.
 
 % =====================================================================
 \section{Conclusion}
-Standard edge benchmarking evaluates quantized LLMs during brief initial bursts, severely overstating the throughput that consumer GPUs can sustain under continuous service. In our benchmarks on an RTX~3050 Laptop GPU, sustained execution degraded decode throughput by up to 42.9\%. Under continuous load, 4-bit and 8-bit quantized models converged to an identical throughput floor, erasing the 21.4\% cold-start speed advantage of 4-bit quantization while 8-bit maintained a 10.5-point accuracy advantage on CommonsenseQA. On-chip temperature stabilized 5--12 times faster than token throughput, rendering simple temperature polling ineffective for capacity tracking. Our proposed first-order asymptotic decay estimator, fitted to 300~s of initial telemetry, reduced steady-state prediction error from 51.1\% down to 10.5\%. Schedulers must account for thermal decay dynamics to maintain reliable edge--cloud offloading.
+Edge benchmarks of short duration quantized LLM runs inflate sustained edge consumer GPU inference throughputs, sometimes to a degree where even cold starts and short runs may appear competitive with sustained, large deployments of large models. An RTX 3050 Laptop GPU deployed continuous inference of a quantized model with throughput reduced by over 40 percent. Sustained 1.5B quantized inference, regardless of quantization (4 vs 8 bit), results in equal inference throughputs. An RTX 3050 Laptop GPU at least nominally meets sustained performance edge requirements if evaluated against the sustained throughput of the 4-bit vs 8-bit models with consideration for the sustained accuracy trade off.
+
+The speed at which edge device temperatures can reach an equilibrium state is 5–12 times faster than edge device sustained throughput. Temperature is an unreliable metric to indicate the degradation in performance. Applying a simple linear estimator with a time decay coefficient, where edge load is represented by time t from the start, significantly improves edge device steady state performance prediction from a 60-second edge device load benchmark of 51.1 percent to 10.5 percent (300-second benchmark plain measurement was 18.1 percent). Fitting a similar edge load performance model, only with a 60 second interval of the load (60-second window prediction), also performs adequately (17.9 percent), though it requires carefully choosing the time window parameters and the edge device load baseline.
+
+In general, sustained edge device load models (edge load steady state predictors) can assist edge device performance load modeling and, therefore, placement in the edge cloud.
 
 % =====================================================================
 
+% =====================================================================
 \begin{thebibliography}{38}
 
 \bibitem{shi2016edge}
