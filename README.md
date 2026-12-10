@@ -16,6 +16,9 @@ Irtaza Kazmi (23i-6001, Co-Researcher).
 | **C. New GPU measurements** | NVIDIA GPU, Ollama; about 2 hours plus cooling time | The same overall pattern, not the same numbers |
 
 Tables I and II are descriptive, so nothing is calculated for them. Table and figure numbers refer to the article source, `paper/main.tex`.
+`paper/G12_Overleaf_Ready.zip` contains the same article with its figures, ready to upload to Overleaf.
+The compiled PDF and the plain-text copy in `paper/` are an older version (29 November 2026),
+so their backlog numbers differ (see below).
 
 **Known difference from older article versions.** The backlog table (Table VI; Table IX in older versions) was corrected in December 2026.
 The earlier version used Ollama's decode rate as the device's full service rate,
