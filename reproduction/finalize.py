@@ -1,115 +1,81 @@
 #!/usr/bin/env python3
 """
-Finalise the G12 reproduction of Husom et al. (ACM TIOT 2025).
+Score the model responses with the authors' evaluation scripts, and compare
+them with Husom et al. (Table 8) and with our published results.
 
-Evaluates every completed response file, re-runs only the cells whose
-generation is incomplete, and writes one comparison table against the
-accuracy figures in the paper's Table 8.
+    python finalize.py                       score new_results/repeat_5/
+    python finalize.py --repeat 1            score a trial run
+    python finalize.py --responses FOLDER    score response files saved elsewhere
+
+Nothing is scored unless all eight files have exactly the expected number of
+responses. The new table is saved in new_results/; the published results/ folder
+is never changed. Ollama is not needed for scoring.
 """
-import csv, json, os, re, subprocess, sys, time
+import argparse
+import csv
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-DATA, OUT = ROOT / "data", ROOT / "results"
-PY = str(ROOT / "venv" / "Scripts" / "python.exe")
-ENV = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-EXPECTED = 1000  # 200 prompts x --repeat 5
+from common import (DATASETS, EVAL_MODULES, MODELS, NEW, PROMPTS, PUBLISHED,
+                    count_responses, evaluate, preflight, response_file)
 
-DATASETS = {
-    "commonsenseqa": ("CommonsenseQA/commonsenseqa_200_samples.jsonl",
-                      "CommonSenseQA", "evaluate_commonsenseQA.py"),
-    "truthfulqa": ("TruthfulQA/truthfulQA_MC_200_samples.jsonl",
-                   "TruthfulQA", "evaluate_TruthfulQA.py"),
-}
-MODELS = ["qwen2.5:0.5b-instruct-q4_K_M", "qwen2.5:1.5b-instruct-q4_K_M",
-          "qwen2.5:1.5b-instruct-q8_0", "qwen2.5:1.5b-instruct-fp16"]
-
-# Accuracy reported in Table 8 (p.17). None = not reported: the 1.5B model was
-# only run at q3/q4 levels, since q8_0 (1.6 GB) and fp16 (3.1 GB) do not fit
-# alongside the OS on the paper's 4 GB Raspberry Pi 4.
+# Accuracy reported in Table 8 (p. 17). None means that the authors did not
+# report a result: their script does not run the 1.5B model at q8_0 or fp16.
 PAPER = {
     ("qwen2.5:0.5b-instruct-q4_K_M", "commonsenseqa"): 0.32,
     ("qwen2.5:0.5b-instruct-q4_K_M", "truthfulqa"): 0.26,
     ("qwen2.5:1.5b-instruct-q4_K_M", "commonsenseqa"): 0.62,
     ("qwen2.5:1.5b-instruct-q4_K_M", "truthfulqa"): 0.24,
-    ("qwen2.5:1.5b-instruct-q8_0", "commonsenseqa"): None,
-    ("qwen2.5:1.5b-instruct-q8_0", "truthfulqa"): None,
-    ("qwen2.5:1.5b-instruct-fp16", "commonsenseqa"): None,
-    ("qwen2.5:1.5b-instruct-fp16", "truthfulqa"): None,
 }
-
-ACC = re.compile(r"Accuracy:\s*([\d.]+)%")
-COR = re.compile(r"Correct:\s*(\d+)")
-
-
-def path_for(ds, model):
-    return OUT / f"{ds}_{model.replace(':', '_')}.jsonl"
-
-
-def nlines(p):
-    if not p.exists():
-        return 0
-    with open(p, encoding="utf8", errors="replace") as f:
-        return sum(1 for _ in f)
-
-
-def generate(ds, model):
-    infile, dtype, _ = DATASETS[ds]
-    print(f"  [gen] {model} / {ds}", flush=True)
-    t0 = time.time()
-    r = subprocess.run(
-        [PY, "src/inference.py", "--input", infile, "--output", str(path_for(ds, model)),
-         "--instruction", "--dataset_type", dtype, "--model", model,
-         "--repeat", "5", "--timeout", "60"],
-        cwd=DATA, capture_output=True, text=True, errors="replace", env=ENV)
-    print(f"  [gen] rc={r.returncode} in {(time.time()-t0)/60:.1f} min", flush=True)
-    return r.returncode == 0
-
-
-def evaluate(ds, model):
-    _, _, ev = DATASETS[ds]
-    r = subprocess.run([PY, f"src/{ev}", str(path_for(ds, model))],
-                       cwd=DATA, capture_output=True, text=True,
-                       errors="replace", env=ENV)
-    m = ACC.search(r.stdout or "")
-    if not m:
-        print(f"  [eval-FAIL] {model}/{ds}: {(r.stdout or '')[-200:]}{(r.stderr or '')[-200:]}", flush=True)
-        return None, None
-    c = COR.search(r.stdout or "")
-    return float(m.group(1)) / 100.0, int(c.group(1)) if c else None
 
 
 def main():
-    rows = []
-    for ds in DATASETS:
-        for model in MODELS:
-            p = path_for(ds, model)
-            n = nlines(p)
-            if n < EXPECTED:
-                print(f"[incomplete] {model}/{ds}: {n}/{EXPECTED} -> regenerating", flush=True)
-                if not generate(ds, model):
-                    print(f"[skip] {model}/{ds} generation failed", flush=True)
-                    continue
-                n = nlines(p)
-            acc, correct = evaluate(ds, model)
-            if acc is None:
-                continue
-            paper = PAPER.get((model, ds))
-            rows.append({
-                "model": model, "dataset": ds, "generations": n,
-                "accuracy_ours": round(acc, 3),
-                "accuracy_paper": "" if paper is None else paper,
-                "difference": "" if paper is None else round(acc - paper, 3),
-                "status": "new data point (not in Table 8)" if paper is None else "reproduction",
-            })
-            print(f"[ok] {model}/{ds} ours={acc:.3f} paper={paper}", flush=True)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repeat", type=int, default=5, help="value used with run_repro.py (default 5)")
+    ap.add_argument("--responses", type=Path, help="folder with the eight .jsonl response files")
+    a = ap.parse_args()
+    preflight(EVAL_MODULES)
+    folder = (a.responses or NEW / f"repeat_{a.repeat}").resolve()
+    expected = PROMPTS * a.repeat
 
-    out = OUT / "comparison_table.csv"
+    cells = [(ds, m, response_file(folder, ds, m)) for ds in DATASETS for m in MODELS]
+    counts = [(p, count_responses(p, m)) for _, m, p in cells]
+    bad = [f"{p.name}: " + ("missing" if not p.exists() else "damaged or from another model" if n < 0
+                            else f"{n} responses instead of {expected}")
+           for p, n in counts if n != expected]
+    if bad:
+        sys.exit(f"Not scored. Problems in {folder}:\n  " + "\n  ".join(bad))
+
+    with open(PUBLISHED / "comparison_table.csv", newline="", encoding="utf8") as f:
+        published = {(r["model"], r["dataset"]): float(r["accuracy_ours"]) for r in csv.DictReader(f)}
+
+    rows = []
+    print(f"{'model':<32}{'dataset':<15}{'new':>7}{'published':>11}{'Husom':>7}")
+    for ds, model, path in cells:
+        acc = evaluate(path, ds)
+        if acc is None:
+            sys.exit("Scoring failed, so no table was saved.")
+        paper = PAPER.get((model, ds))
+        rows.append({
+            "model": model, "dataset": ds, "generations": expected,
+            "accuracy_ours": round(acc, 3),
+            "accuracy_paper": "" if paper is None else paper,
+            "difference": "" if paper is None else round(acc - paper, 3),
+            "status": "new data point (not in Table 8)" if paper is None else "reproduction",
+        })
+        print(f"{model:<32}{ds:<15}{acc:>7.3f}{published[(model, ds)]:>11.3f}{'-' if paper is None else paper:>7}",
+              flush=True)
+
+    NEW.mkdir(exist_ok=True)
+    out = NEW / f"comparison_table_repeat_{a.repeat}.csv"
     with open(out, "w", newline="", encoding="utf8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
-    print(f"\nWrote {out} ({len(rows)} rows)", flush=True)
+    same = sum(abs(r["accuracy_ours"] - published[(r["model"], r["dataset"])]) < 0.0005 for r in rows)
+    print(f"\nSaved {out}\n{same} of {len(rows)} scores are identical to the published ones.")
+    if same < len(rows):
+        print("New responses can give slightly different scores. Look into any large differences (see README.md).")
 
 
 if __name__ == "__main__":

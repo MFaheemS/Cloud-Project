@@ -1,205 +1,213 @@
 # Thermally Mandated Offloading: Why Quantization Gains Vanish Under Sustained Edge LLM Inference
 
-Measurement harness, raw telemetry, and analysis for a study of sustained
-LLM inference on thermally-constrained consumer GPUs.
+Measurement scripts, raw data, and analysis for a study of sustained LLM
+inference on a thermally constrained consumer GPU.
 
 Group G12, Cloud Computing 100-Day Research Assignment. Approved direction:
 Edge–Cloud Intelligence. Faheem (23i-0728, Primary Researcher) and
 Irtaza Kazmi (23i-6001, Co-Researcher).
 
-## Research question
+## What can be reproduced
 
-How does quantization level affect the throughput a consumer GPU can sustain
-under continuous LLM inference, and can steady-state performance be predicted
-from a short measurement well enough to make correct edge–cloud placement
-decisions?
-
-Objectives:
-
-1. Characterise peak and sustained throughput, energy per token, and heating
-   and cooling behaviour across model sizes, quantization levels and two GPUs.
-2. Explain why the advantage of aggressive quantization shrinks under heat, by
-   separating reduced clock speed from heat itself.
-3. Build and validate a predictor of sustained throughput from a short
-   cold-start measurement.
-4. Evaluate a placement policy driven by that predictor against policies that
-   assume constant performance or react to temperature.
-
-## Motivation
-
-Edge–cloud placement policies decide where inference runs using a *service
-rate* (tokens/sec) measured at profiling time. On thermally-constrained
-consumer hardware that number decays under sustained load, so the decision is
-made from a value that silently becomes wrong.
-
-## Findings so far
-
-RTX 3050 Laptop (4 GB), Qwen2.5-1.5B-Instruct, Ollama, cold start (<60 deg C),
-15 min sustained load + 15 min idle, NVML telemetry at 20 Hz. Both models are
-100 % GPU-resident.
-
-| Quantity | Q4_K_M | Q8_0 |
+| Part | What you need | Expected result |
 |---|---|---|
-| Peak throughput (0-60 s) | **115.8** +/- 1.40 tok/s | **95.4** +/- 0.39 tok/s |
-| Steady throughput (>700 s) | **66.16** +/- 4.01 (n=90) | **66.77** +/- 4.05 (n=91) |
-| Throughput loss | 42.9 % | 30.0 % |
-| Temperature | 61.6 -> 88.8 deg C | 56.2 -> 88.4 deg C |
-| `tau_heat` (temperature) | 25 s | 30 s |
-| `tau_cool` (temperature) | 105 s | 101 s |
-| `tau_cool / tau_heat` | 4.16 | 3.36 |
-| `tau_heat` (throughput) | 239 s | 269 s |
-| Minimum fleet size | N >= 5.2 | N >= 4.4 |
+| **A. Analysis:** Tables IV–VI, Figs. 1–5, and other telemetry numbers in the text | Python only; about 1 minute | Matches the files in `results/` |
+| **B. Accuracy:** Table III | Ollama and four models; an NVIDIA GPU is recommended | Similar scores, not necessarily identical |
+| **C. New GPU measurements** | NVIDIA GPU, Ollama; about 2 hours plus cooling time | The same overall pattern, not the same numbers |
 
-Three results follow.
+Tables I and II are descriptive, so nothing is calculated for them. Table and figure numbers refer to the article source, `paper/main.tex`.
 
-**1. Quantization's throughput advantage is transient.**
-At cold start Q4 is 21.4 % faster than Q8. At thermal equilibrium the two are
-statistically indistinguishable (66.16 vs 66.77 tok/s, a 0.6 tok/s difference
-against a standard deviation of ~4.0 across ~90 requests each). Under sustained
-load the device converges to a thermally-limited throughput floor that is
-independent of quantization level: it delivers what its power and thermal
-envelope allow, regardless of the arithmetic cost per token.
+**Known difference from older article versions.** The backlog table (Table VI; Table IX in older versions) was corrected in December 2026.
+The earlier version used Ollama's decode rate as the device's full service rate,
+which left out the time between decoding steps. The scripts now use tokens
+delivered per second. Article versions with the old backlog table, "264–507 s", or
+"8.5-minute delay" do not match `results/placement_backlog.csv`. Versions that
+give delivered rates of 129.9, 56.7 and 57.5 tokens/s differ from
+`results/delivered_rates.csv` by 0.1.
 
-The methodological consequence is that **short-run benchmarks systematically
-overstate quantization speedup** — here by the entire effect, a 21 % advantage
-that decays to zero within roughly ten minutes. Q4 also heats faster
-(`tau_heat` 25 s vs 30 s) precisely because it does more work per unit time
-early on: it buys its speed by spending thermal headroom faster.
+## A. Reproduce the analysis (no GPU needed)
 
-**2. Temperature is an information-free control signal.**
-Temperature equilibrates 8.9-9.5x faster than throughput degrades (25-30 s vs
-239-269 s). The GPU sits at a flat ~88 deg C, well below NVML's 97 deg C
-slowdown threshold, while throughput continues to collapse for another four
-minutes. Any policy that controls on temperature is blind for the entire window
-in which the performance is lost. `SwThermalSlowdown` was active in 96.7 % of
-samples in the uncontrolled pilot run.
+You need Git and Python 3.11 or newer (tested with Python 3.13.5 on Windows 11).
 
-**3. The floor is GPU-bound, not a serving artefact.**
-A control run with Qwen2.5-0.5B-Q4 (397 MB) peaks at 243.6 tok/s and sustains
-179.9 tok/s, far above the ~66 tok/s floor shared by both 1.5B variants. The
-floor therefore scales with the work done per token and is not a fixed
-per-token cost in the serving stack. The 0.5B run also holds ~1181 MHz at steady
-state against ~835 MHz for the 1.5B runs, so the throttle floor follows power
-draw rather than a fixed clock.
+**1. Download the repository and create a Python environment.**
 
-A likely mechanism: Q4_K_M reads fewer bytes per token than Q8 but spends more
-arithmetic unpacking block-quantized weights. Throttling removes arithmetic
-capacity, so the compute-dependent advantage erodes first. This is a hypothesis
-to be tested (Objective 2), not yet a result.
+    git clone https://github.com/MFaheemS/Cloud-Project.git
+    cd Cloud-Project
+    python -m venv .venv
 
-### Exploratory: a fleet-size heuristic (not a claim)
-Balancing heat in against heat out for an N-device rotation gives
+**2. Activate the environment.**
 
-    N >= 1 + tau_cool / tau_heat
+    .venv\Scripts\activate          # Windows (Command Prompt or PowerShell)
+    source .venv/bin/activate       # Linux or macOS
 
-which gives 5.2 devices for Q4 and 4.4 for Q8. This is a back-of-envelope
-heuristic, not a result. In a simple lumped thermal model heating and cooling
-share one time constant, so the measured asymmetry most likely reflects active
-control (fan ramp-up, power reduction under throttling) rather than a property
-of the silicon, and the two constants were measured towards different
-asymptotes. It cannot be validated with the hardware available and is kept here
-only as a direction for discussion.
+If PowerShell blocks the activation script, use Command Prompt.
 
-### FP16 — a different regime, and confounded
-
-FP16 (3.7 GB) does not fit in 4 GB of VRAM and runs at a 23 %/77 % CPU/GPU
-split. It behaves completely differently:
-
-| Quantity | FP16 (partly CPU-bound) |
-|---|---|
-| Throughput | 25.3 -> 24.6 tok/s (**2.9 % loss**) |
-| Temperature | 54.9 -> 81.5 deg C |
-| `tau_heat` / `tau_cool` | 103 s / 110 s |
-| `tau_cool / tau_heat` | **1.07** (symmetric) |
-| Minimum fleet size | N >= 2.1 |
-
-Throughput is nearly flat and the heat/cool asymmetry disappears. The likely
-explanation is that once a quarter of the work moves to the CPU, the GPU is no
-longer the bottleneck: it is driven well below its thermal envelope (81.5 vs
-88.8 deg C), so throttling barely affects end-to-end throughput.
-
-**This measurement is confounded and should not be reported as a quantization
-effect.** Two variables changed at once — numerical precision *and* the
-CPU/GPU split — and this experiment cannot separate them. Disentangling them
-requires a card with enough VRAM to hold FP16 entirely (e.g. 8 GB), which is
-pending.
-
-Taken cautiously, it suggests the thermal bound applies specifically to
-*GPU-bound* inference, and that the bound weakens when the accelerator is not
-the constraint.
-
-## Reproducing the paper's results
-
-Every table and figure in the paper's Results section is regenerated from the
-raw measurements in `experiments/raw/` with one command (no GPU needed):
-
-    pip install numpy scipy matplotlib
-    python src/reproduce_all.py
-
-| Paper item | Script | Output |
-|---|---|---|
-| Table V (sustained behaviour, J/token, throttling) | `src/paper_stats.py` | `results/sustained_summary.csv` |
-| Table VI (time constants) | `src/paper_stats.py` | `results/time_constants.csv` |
-| Table VII (estimator ablation) | `src/thermal_estimator.py` | `results/ablation.csv`, `results/ablation_summary.csv` |
-| Table VIII (sensitivity: window, tau bound) | `src/headroom_analysis.py`, `src/paper_stats.py` | `results/headroom_window_sweep.csv`, `results/tau_cap_sensitivity.csv` |
-| Table IX (placement backlog) | `src/paper_stats.py` | `results/placement_backlog.csv` |
-| Significance tests | `src/paper_stats.py` | `results/accuracy_stats.csv` |
-| Fig. 1 | `src/paper_stats.py` | `paper/figures/fig_sustained.pdf` |
-| Table IV (accuracy reproduction) | `reproduction/run_repro.py`, `reproduction/finalize.py` | `reproduction/results/` (needs Ollama; see `reproduction/README.md`) |
-
-The manuscript source is `paper/main.tex`.
-
-## Repository layout
-
-    src/reproduce_all.py regenerates all paper results from experiments/raw/
-    src/paper_stats.py   Table V, VI, VIII (tau bound), IX and Fig. 1
-    src/thermal_tc.py    cold-start-controlled heat/cool characterisation harness
-    src/analyze_tc.py    time-constant fitting and summary statistics
-    experiments/raw/     raw telemetry and per-request CSVs
-    proposal/            Cutoff 1 proposal (PDF)
-    paper/               LaTeX manuscript source for Overleaf
-    CONTRIBUTIONS.md     contribution log
-
-## Reproducing
-
-Requires an NVIDIA GPU, [Ollama](https://ollama.com), and Python 3.9+.
+**3. Install the packages and run the check.**
 
     pip install -r requirements.txt
+    python src/reproduce_all.py --check
+
+The check rebuilds all the results in a temporary folder and compares them with
+the published CSV files. It does not change any files. It should end with:
+
+    CHECK PASSED: all result files match the published ones.
+
+Decimal values may differ by one unit in the last digit, values in scientific
+notation by 10%, and whole numbers must match exactly. For the five figures, the
+check only confirms that each file was created.
+
+To rebuild the files in `results/` and `paper/figures/` instead, run:
+
+    python src/reproduce_all.py
+
+| Paper item | Script in `src/` | Output in `results/` |
+|---|---|---|
+| Table IV (sustained behaviour) | `paper_stats.py` | `sustained_summary.csv` |
+| Table V (estimator ablation) | `thermal_estimator.py` | `ablation.csv`, `ablation_summary.csv` |
+| Table VI (backlog) | `paper_stats.py` | `placement_backlog.csv` |
+| Fig. 1 (framework diagram) | `fig_framework.py` (run by `make_figures.py`) | `paper/figures/fig_framework.pdf` |
+| Fig. 2 (protocol and estimators) | `make_figures.py` | `paper/figures/fig_method.pdf` |
+| Fig. 3 (throughput and temperature) | `paper_stats.py` | `paper/figures/fig_sustained.pdf` |
+| Fig. 4 (time constants) | `paper_stats.py`, `make_figures.py` | `time_constants.csv`, `paper/figures/fig_time_constants.pdf` |
+| Fig. 5(a) (fitting window) | `headroom_analysis.py`, `make_figures.py` | `headroom_window_sweep.csv`, `paper/figures/fig_sensitivity.pdf` |
+| Fig. 5(b) (equal measurement time) | `supplementary_checks.py`, `make_figures.py` | `horizon_comparison.csv` |
+| Fig. 5(c) (τ limit) | `paper_stats.py`, `make_figures.py` | `tau_cap_sensitivity.csv` |
+| Text: significance tests | `paper_stats.py` | `accuracy_stats.csv` |
+| Text: decode and delivered rates | `supplementary_checks.py` | `delivered_rates.csv` |
+| Text: GPU temperature at the start of load | `supplementary_checks.py` | `run_conditions.csv` |
+| Text: Q4 and Q8 steady-rate comparison | `supplementary_checks.py` | `steady_state_test.csv` |
+| Text: pilot run | `supplementary_checks.py` | `pilot_run.csv` |
+| Text: other versions of the fit | `constrained_fit_test.py`, `headroom_analysis.py` | `constrained_fit_test.csv`, `headroom_forms.csv`, `headroom_oracle.csv` |
+
+## B. Reproduce the accuracy results
+
+Follow the steps in [`reproduction/README.md`](reproduction/README.md). The
+published scores are in `reproduction/results/comparison_table.csv`. The original
+model responses are not in this repository yet, so those scores cannot be
+recalculated without running the models again.
+
+## C. Repeat the GPU measurements
+
+You need an NVIDIA GPU, [Ollama](https://ollama.com) (the published runs used
+version 0.24.0), and the environment from part A. The four runs take about 1 hour
+50 minutes in total, plus the time the GPU needs to cool before each run.
+
+**1. Download the models.** Make sure Ollama is running first.
+
+    ollama pull qwen2.5:0.5b-instruct-q4_K_M
     ollama pull qwen2.5:1.5b-instruct-q4_K_M
+    ollama pull qwen2.5:1.5b-instruct-q8_0
+    ollama pull qwen2.5:1.5b-instruct-fp16
 
-    # cold-start wait, 900 s load, 900 s cooldown, tag "q4", cold threshold 60 C
+**2. Prepare the computer.** Plug it in, close other programs that use the GPU,
+keep the same power and fan settings for every run, and record the room temperature.
+
+**3. Run the four measurements one at a time, from the main project folder.** The
+values after each model name are the load time (s), recovery time (s), file tag,
+and maximum starting temperature (°C).
+
+    python src/thermal_tc.py qwen2.5:0.5b-instruct-q4_K_M 900 60 s05 60
     python src/thermal_tc.py qwen2.5:1.5b-instruct-q4_K_M 900 900 q4 60
-    python src/analyze_tc.py q4
+    python src/thermal_tc.py qwen2.5:1.5b-instruct-q8_0 900 900 q8 60
+    python src/thermal_tc.py qwen2.5:1.5b-instruct-fp16 900 900 fp16 60
 
-Outputs `tc_<tag>_tel.csv` (telemetry) and `tc_<tag>_reqs.csv` (per-request).
+- The 0.5B run has 60 s of recovery, as in the published data.
+- During each run, use `ollama ps` in another terminal to see how the model is
+  split between the CPU and GPU. On the 4 GB GPU used here, FP16 was split
+  23%/77%. On a larger GPU it may fit completely, so it would not be comparable.
+- The script stops if the GPU is still above the limit after 15 minutes. If you
+  use a higher limit, use the same one for every run and report it.
+- Files are saved in `experiments/new_runs/`. Existing files are never replaced.
 
-## Methodological notes
+**4. Analyse the new data.** This leaves the published results unchanged.
 
-- **Sample with NVML, not `nvidia-smi`.** Subprocess spawn caps `nvidia-smi`
-  polling at ~3.7 Hz, too coarse to integrate power. NVML via `nvidia-ml-py`
-  sustains ~84 kHz; we log at 20 Hz.
-- **Control the cold start.** An uncontrolled pilot started with the GPU idling
-  at 78 °C, reached 87 °C within two seconds of load and was thermally throttled
-  in 96.7 % of samples. It never observed unthrottled operation, so its measured
-  loss (25.6 %, first 60 s vs. after 700 s) describes decline from an already
-  throttled state.
-- **Check the offload split.** `ollama ps` reports the CPU/GPU split; a model
-  that does not fit in VRAM measures a different regime. Llama-3.2-3B-Q4 spills
-  10 % to CPU on a 4 GB card; Qwen2.5-1.5B-Q4 is 100 % GPU-resident.
-- `nvmlDeviceGetUtilizationRates` is unreliable on hybrid-graphics laptops;
-  clock and power are stable. Enforced power limit is unavailable on this part.
+    python src/reproduce_all.py --raw experiments/new_runs --out results_new
+
+All four runs are needed. `accuracy_stats.csv` in the new folder still uses the
+published accuracy scores. Do not use `--check` for new data.
+
+**What to expect.** The exact numbers depend on the GPU, cooling, room
+temperature, power settings, and software versions. Each published configuration
+was run only once, so the normal variation between runs is unknown. On a similar
+thermally limited GPU, check whether:
+
+- decode throughput keeps falling after temperature has nearly settled;
+- Q4 starts faster than Q8, and that gap becomes much smaller under sustained load;
+- the first 60 s overstates the sustained rate.
+
+A GPU with better cooling may not show this pattern.
+
+## Main findings
+
+The published runs used an RTX 3050 Laptop GPU (4 GB) and Ollama. Each run had 15
+minutes of continuous load, with one run per configuration. Decode throughput is
+the mean for requests completed in the first 60 s (peak) and after 700 s (sustained).
+
+| Configuration | Peak (tok/s) | Sustained (tok/s) | Loss | GPU temperature at start of load |
+|---|---|---|---|---|
+| 0.5B Q4_K_M | 243.6 | 179.9 | 26.2% | 60.5 °C |
+| 1.5B Q4_K_M | 115.8 | 66.2 | 42.9% | 60.8 °C |
+| 1.5B Q8_0 | 95.4 | 66.8 | 30.0% | 55.5 °C |
+| 1.5B FP16 (23% on CPU) | 25.3 | 24.6 | 3.0% | 53.8 °C |
+
+1. **The Q4 speed advantage was not seen under sustained load.** Q4 was 21.4%
+   faster than Q8 in the first 60 s. After 700 s, no significant difference was
+   detected (p = 0.32). This does not prove that the rates are equal: there was one
+   run of each, requests within a run are not fully independent, and Q4 started
+   about 5 °C warmer.
+2. **Temperature settled before throughput.** The fitted time constants were
+   20–30 s for temperature and 100–350 s for throughput, a ratio of 5.0–11.7 in
+   the three runs that were fully on the GPU.
+3. **The estimator helped only at some measurement times.** Of the times tested,
+   the fit (+A+B) had a lower average error than direct measurement (+A) only at
+   240, 300 and 360 s. At 420 s and later, direct measurement was better. This
+   comes from three single runs, with no separate test data.
+4. **Delivered throughput was lower than decode throughput.** In the three
+   GPU-resident runs, steady delivered throughput was 14–28% below the decode rate,
+   because it also includes prompt processing and the time between requests.
+
+The FP16 run should not be read as an effect of quantization, because both the
+precision and the CPU/GPU split changed. Why Q4 lost its speed advantage has not
+been tested.
 
 ## Limitations
 
-All runs so far are single repetitions on one device (RTX 3050 Laptop, 4 GB)
-at uncontrolled ambient temperature. Planned: five repetitions per
-configuration, a second GPU (RTX 4070 Laptop, 8 GB, which also allows a clean
-FP16 run), a 3B model, recorded ambient temperature, and clock-locked runs to
-test the mechanism.
+- One GPU, one model family, and one run per configuration.
+- Room temperature was not recorded, and starting GPU temperatures differed.
+- The requests used one fixed prompt and 128 output tokens, and ran one at a time.
+- The estimator settings were chosen and tested on the same runs.
+- The backlog calculation is a simplified model. No placement system was tested.
+- The pilot run's model was not recorded, so it cannot be compared directly with
+  the other runs.
 
-## Status
+Planned work includes repeated runs, a second GPU, a 3B model, recorded room
+temperature, and fixed-clock tests.
 
-Work in progress — 100-day cloud computing research project.
+## Repository layout
+
+    src/reproduce_all.py         runs the analysis and the automatic check
+    src/paths.py                 input and output folders
+    src/paper_stats.py           Tables IV and VI, Fig. 3, data for Figs. 4-5, significance tests
+    src/thermal_estimator.py     estimator and Table V
+    src/make_figures.py          Figs. 1, 2, 4 and 5 (Fig. 1 via src/fig_framework.py)
+    src/headroom_analysis.py     fitting windows (Fig. 5a) and other fit types
+    src/constrained_fit_test.py  fit limited to physically possible values
+    src/supplementary_checks.py  other numbers quoted in the paper
+    src/thermal_tc.py            runs a new GPU measurement
+    src/analyze_tc.py            early 63.2%-crossing analysis, not used for the paper's tables
+    experiments/raw/             original measurements
+    results/                     published analysis results
+    reproduction/                accuracy reproduction (Table III)
+    paper/                       manuscript and figure
+    proposal/                    approved project proposal
+    CONTRIBUTIONS.md             contribution log
+
+## Measurement notes
+
+- GPU sensors are read through NVML at 20 Hz. Calling `nvidia-smi` repeatedly was
+  too slow (about 3.7 readings per second).
+- `nvmlDeviceGetUtilizationRates` was unreliable on this hybrid-graphics laptop,
+  so it is not used.
 
 ## License
 

@@ -1,7 +1,9 @@
 """Fit heat-up / cool-down time constants and derive the fleet-size bound."""
 import csv, sys, statistics as st
 
-def load(tag, d="experiments/raw"):
+from paths import RAW
+
+def load(tag, d=RAW):
     tel=[(float(r[0]),r[1],float(r[2]),float(r[3]),float(r[4]),int(r[5]))
          for r in list(csv.reader(open(f"{d}/tc_{tag}_tel.csv")))[1:]]
     reqs=[[float(x) for x in r] for r in list(csv.reader(open(f"{d}/tc_{tag}_reqs.csv")))[1:]]

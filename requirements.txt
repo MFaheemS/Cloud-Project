@@ -1,4 +1,6 @@
-nvidia-ml-py>=12.535
-numpy
-scipy
-matplotlib
+# Tested with Python 3.13.5; these versions need Python 3.11 or newer
+numpy==2.3.4
+scipy==1.16.3
+matplotlib==3.10.7
+# Only needed for new GPU runs (src/thermal_tc.py)
+nvidia-ml-py==13.610.43

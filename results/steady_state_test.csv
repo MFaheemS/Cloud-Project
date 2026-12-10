@@ -1,0 +1,4 @@
+quantity,value,n,lag1_autocorrelation,approx_effective_n
+1.5B Q4_K_M steady decode rate (tok/s),66.16,90,0.03,84
+1.5B Q8_0 steady decode rate (tok/s),66.77,91,0.33,46
+Q4 minus Q8 (Welch p=0.315; 95% CI -1.80 to 0.58; assumes independent requests),-0.61,,,

@@ -1,0 +1,8 @@
+quantity,value
+first recorded temperature (C),78.0
+"time to reach 87 C, from the start of recording (s)",1.1
+samples with thermal slowdown (%),96.7
+"median SM clock, 0-60 s (MHz)",1237
+"decode rate, first 60 s (tok/s)",41.6
+"decode rate, after 700 s (tok/s)",31.0
+loss (%),25.6

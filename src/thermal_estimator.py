@@ -35,12 +35,8 @@ from __future__ import annotations
 
 import csv
 import math
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "experiments" / "raw"
-OUT = ROOT / "results"
-OUT.mkdir(exist_ok=True)
+from paths import OUT, RAW
 
 SHORT_W = 60.0      # short measurement window (s) - the baseline's regime
 LONG_S = 300.0      # "measure for longer" component A (s)

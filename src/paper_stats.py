@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
 Every manuscript number not already produced by thermal_estimator.py,
-headroom_analysis.py or constrained_fit_test.py, plus Fig. 1.
+headroom_analysis.py or constrained_fit_test.py, plus Fig. 3.
 
 All values are computed from experiments/raw/ and reproduction/results/.
-Nothing here is simulated except the placement backlog, which is a
-deterministic fluid calculation driven by the measured throughput traces.
+Nothing here is simulated. The placement backlog is a deterministic
+calculation from the measured request completion times.
 
 Outputs
   results/sustained_summary.csv     Table IV: peak/sustained, clocks, power, J/token, throttling
-  results/time_constants.csv        Table V: fitted temperature and throughput time constants
-  results/tau_cap_sensitivity.csv   Table VIII: estimator error vs. upper bound of the tau grid
-  results/placement_backlog.csv     Table IX: backlog if the edge is loaded at the estimated rate
+  results/time_constants.csv        Fig. 4: fitted temperature and throughput time constants
+  results/tau_cap_sensitivity.csv   Fig. 5(c): estimator error vs. upper bound of the tau grid
+  results/placement_backlog.csv     Table VI: backlog if the edge is loaded at the estimated rate
   results/accuracy_stats.csv        significance tests behind Section VIII-A
-  paper/figures/fig_sustained.pdf   Fig. 1 (vector, for Overleaf) and .png preview
+  paper/figures/fig_sustained.pdf   Fig. 3 (vector, for Overleaf) and .png preview
 
 Run:  python src/paper_stats.py
 """
@@ -28,13 +28,9 @@ import numpy as np
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from paths import FIG, OUT, RAW, ROOT  # noqa: E402
 from thermal_estimator import fit_steady_state, load as load_reqs  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "experiments" / "raw"
-OUT = ROOT / "results"
-FIG = ROOT / "paper" / "figures"
-OUT.mkdir(exist_ok=True)
 FIG.mkdir(parents=True, exist_ok=True)
 
 PEAK_W = 60.0        # baseline window (s) -- same as thermal_estimator.SHORT_W
@@ -148,7 +144,7 @@ def sustained_summary():
     return rows
 
 
-# --------------------------------------------- Table V: thermal time constants
+# --------------------------------------------- Fig. 4: thermal time constants
 def time_constants():
     rows = []
     for tag in GPU_RESIDENT:
@@ -180,7 +176,7 @@ def time_constants():
     return rows
 
 
-# ------------------------------------ Table VIII: tau-grid upper-bound sweep
+# ------------------------------------ Fig. 5(c): tau-grid upper-bound sweep
 def tau_cap_sensitivity():
     truth = {}
     series = {}
@@ -206,31 +202,57 @@ def tau_cap_sensitivity():
     return rows
 
 
-# ------------------------------------------- Table IX: placement backlog
+# ------------------------------------------- Table VI: placement backlog
+def delivered(tag):
+    """Per-request delivery: completion time, interval, tokens.
+
+    The interval runs from the previous completion to this one, so it includes
+    prompt processing and the gap between requests as well as decoding. The
+    first request is left out because its interval contains model loading."""
+    el, tok, _ = load_req_tokens(tag)
+    return el[1:], np.diff(el), tok[1:]
+
+
+def delivered_rate(tag, lo, hi):
+    """Tokens delivered per second of wall-clock time, for lo <= completion <= hi."""
+    el, dt, tok = delivered(tag)
+    m = (el >= lo) & (el <= hi)
+    return float(tok[m].sum() / dt[m].sum())
+
+
 def placement_backlog():
-    """Fluid calculation. A placement policy keeps the edge loaded at its
-    estimated rate y_hat (decode tokens/s) from the first completed request
-    onward; the device actually decodes at the measured y(t). Unserved work
-    accumulates as backlog Q' = y_hat - y(t), Q >= 0. Reported: backlog after
-    the run, expressed as seconds of work at the measured steady rate."""
-    with open(OUT / "ablation.csv", encoding="utf8") as f:
-        abl = list(csv.DictReader(f))
+    """Fluid calculation in delivered tokens per second of wall-clock time.
+
+    The edge device is given work at a constant estimated rate. After each
+    completed request the backlog grows by the work that arrived and shrinks by
+    the tokens actually delivered (never below zero). Every quantity, including
+    the four estimates and the steady rate, uses the delivered rate.
+
+    An earlier version used Ollama's decode rate as the service rate. That
+    ignored the time spent outside decoding and understated the backlog."""
     rows = []
     for tag in GPU_RESIDENT:
-        el, _, y = load_req_tokens(tag)
-        y_ss = y[el >= STEADY_FROM].mean()
-        ests = {r["method"]: float(r["predicted_tok_s"]) for r in abl if r["tag"] == tag}
-        ests["measured steady state"] = float(y_ss)
-        for method, y_hat in ests.items():
+        el, dt, tok = delivered(tag)
+        steady = delivered_rate(tag, STEADY_FROM, np.inf)
+        series = list(zip(el.tolist(), (tok / dt).tolist()))
+        ests = {
+            "baseline": delivered_rate(tag, 0, PEAK_W),
+            "+A": delivered_rate(tag, LONG_S - 60, LONG_S),
+            "+B": fit_steady_state([p for p in series if p[0] <= PEAK_W]),
+            "+A+B": fit_steady_state([p for p in series if p[0] <= LONG_S]),
+            "measured steady state": steady,
+        }
+        for method, rate in ests.items():
             q = 0.0
-            for i in range(1, len(el)):
-                q = max(0.0, q + (y_hat - y[i]) * (el[i] - el[i - 1]))
+            for d, k in zip(dt, tok):
+                q = max(0.0, q + rate * d - k)
             rows.append({
                 "tag": tag, "config": NAMES[tag], "method": method,
-                "estimate_tok_s": round(y_hat, 1),
-                "steady_overcommit_pct": round((y_hat / y_ss - 1) * 100, 1),
+                "estimate_delivered_tok_s": round(rate, 1),
+                "steady_delivered_tok_s": round(steady, 1),
+                "steady_overcommit_pct": round((rate / steady - 1) * 100, 1),
                 "backlog_tokens": round(q),
-                "backlog_s_of_work": round(q / y_ss, 1),
+                "backlog_s_of_work": round(q / steady, 1),
             })
     write_csv(OUT / "placement_backlog.csv", rows)
     return rows
@@ -275,7 +297,7 @@ def accuracy_stats():
     return rows
 
 
-# ------------------------------------------------------------- Fig. 1
+# ------------------------------------------------------------- Fig. 3
 def figure():
     import matplotlib
     matplotlib.use("Agg")
@@ -325,7 +347,7 @@ def figure():
     ax2.set_xlim(0, 905)
     ax2.set_title("(b) Temperature: 1-s mean of 20-Hz NVML samples", fontsize=7, loc="left")
     fig.tight_layout(h_pad=0.6)
-    fig.savefig(FIG / "fig_sustained.pdf")
+    fig.savefig(FIG / "fig_sustained.pdf", metadata={"CreationDate": None})
     fig.savefig(FIG / "fig_sustained.png", dpi=220)
     plt.close(fig)
 

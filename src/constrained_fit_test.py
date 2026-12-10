@@ -18,11 +18,8 @@ from __future__ import annotations
 
 import csv
 import math
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "experiments" / "raw"
-OUT = ROOT / "results"
+from paths import OUT, RAW
 STEADY_FROM = 700.0
 CONFIGS = {"s05": "0.5b-q4", "q4": "1.5b-q4", "q8": "1.5b-q8"}
 

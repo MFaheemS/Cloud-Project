@@ -1,0 +1,5 @@
+tag,config,temp_at_load_start_c,note
+s05,0.5B Q4_K_M,60.5,mean of the first 20 samples (about 1 s) of load
+q4,1.5B Q4_K_M,60.8,mean of the first 20 samples (about 1 s) of load
+q8,1.5B Q8_0,55.5,mean of the first 20 samples (about 1 s) of load
+fp16,1.5B FP16 (CPU-offloaded),53.8,mean of the first 20 samples (about 1 s) of load

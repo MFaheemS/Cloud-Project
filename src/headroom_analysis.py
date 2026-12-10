@@ -24,12 +24,8 @@ from __future__ import annotations
 
 import csv
 import math
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "experiments" / "raw"
-OUT = ROOT / "results"
-OUT.mkdir(exist_ok=True)
+from paths import OUT, RAW
 
 STEADY_FROM = 700.0
 GPU_RESIDENT = ["s05", "q4", "q8"]          # fp16 is CPU-offloaded
