@@ -56,6 +56,8 @@ MODELS = {
     "q05b_q4": "qwen2.5:0.5b-instruct-q4_K_M",
     "q15b_q4": "qwen2.5:1.5b-instruct-q4_K_M",
     "q15b_q8": "qwen2.5:1.5b-instruct-q8_0",
+    "l1b_q4": "llama3.2:1b-instruct-q4_K_M",
+    "l1b_q8": "llama3.2:1b-instruct-q8_0",
     "l3b_q4": "llama3.2:3b-instruct-q4_K_M",
     "l3b_q8": "llama3.2:3b-instruct-q8_0",
     "q7b_q4": "qwen2.5:7b-instruct-q4_K_M",
@@ -365,13 +367,13 @@ def one_run(folder, tag, work_name, load_s, recover_s, limit_c, extra=None, stab
 
 
 # ------------------------------------------------------------------ schedules
-def schedule(part, reps, pair=False):
+def schedule(part, reps, pair=False, models=None):
     """Randomised blocks: every configuration once per block, in a new random order."""
     small = nv.nvmlDeviceGetMemoryInfo(GPU).total < 6 * 2**30
     rng = random.Random(f"{SEED}-{part}")
     if part == "main":
-        configs = [(t, "base") for t in (("q05b_q4", "q15b_q4", "q15b_q8") if small else
-                                         ("q15b_q4", "q15b_q8") if pair else ("q15b_q4", "q15b_q8", "l3b_q4", "l3b_q8"))]
+        configs = [(t, "base") for t in (models or (("q15b_q4", "q15b_q8") if pair else ("q15b_q4", "q15b_q8", "l1b_q4", "l1b_q8")
+                                                    if small else ("q15b_q4", "q15b_q8", "l3b_q4", "l3b_q8")))]
     elif part == "long":
         configs = [("q15b_q8", "base")]      # the slowest to settle in the development data
     else:
@@ -451,6 +453,7 @@ def main():
     ap.add_argument("--part", choices=("main", "workload", "long", "clocks"), default="main")
     ap.add_argument("--reps", type=int, help="repeats (default: main 3, workload 2, clocks 2, long 1)")
     ap.add_argument("--pair", action="store_true", help="main runs with the two Qwen2.5 1.5B models only")
+    ap.add_argument("--models", nargs="+", choices=sorted(MODELS), help="main runs with these models only")
     ap.add_argument("--hours", type=float, default=1e6)
     ap.add_argument("--room", help="room temperature in C; 'none' if not measured")
     ap.add_argument("--smoke", action="store_true")
@@ -464,7 +467,7 @@ def main():
     reps = a.reps or {"main": 3, "workload": 2, "clocks": 2, "long": 1}[a.part]
     name = re.sub(r"[^a-z0-9]+", "-", optional(nv.nvmlDeviceGetName, GPU).lower().replace("nvidia", "").replace("geforce", "")).strip("-")
     base = HERE / "data" / ("smoke_" * a.smoke + name)
-    plan = schedule(a.part, reps, a.pair) if a.part != "clocks" else []
+    plan = schedule(a.part, reps, a.pair, a.models) if a.part != "clocks" else []
     if a.list:
         for run_id, *_ in plan:
             print("done   " if finished(base / a.part / run_id) else "to do  ", run_id)

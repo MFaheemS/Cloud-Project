@@ -140,6 +140,17 @@ thermally limited GPU, check whether:
 
 A GPU with better cooling may not show this pattern.
 
+## D. Repeated runs on several machines (in progress)
+
+The runs above were measured once per configuration. They are now used only as development data. The repeated
+runs, their analysis plan and the scripts for the test machines are in [campaign/](campaign/README.md). The plan was
+written before the new runs, and it lists its changes with dates: [campaign/ANALYSIS_PLAN.md](campaign/ANALYSIS_PLAN.md).
+
+    python src/test_campaign_analysis.py          test the analysis on artificial data with known answers
+    python src/test_placement.py                  test the placement replay against queueing theory
+    python src/campaign_analysis.py               analyse campaign/data/ (add files from other machines with --add)
+    python src/placement.py                       compare the placement policies
+
 ## Main findings
 
 The published runs used an RTX 3050 Laptop GPU (4 GB) and Ollama. Each run had 15
@@ -190,6 +201,10 @@ temperature, and fixed-clock tests.
 
     src/reproduce_all.py         runs the analysis and the automatic check
     src/paths.py                 input and output folders
+    src/estimators.py            estimators for the repeated runs, with fixed settings
+    src/campaign_analysis.py     analysis of the repeated runs
+    src/placement.py             placement policies and their replay
+    campaign/                    scripts and analysis plan for the repeated runs
     src/paper_stats.py           Tables IV and VI, Fig. 3, data for Figs. 4-5, significance tests
     src/thermal_estimator.py     estimator and Table V
     src/make_figures.py          Figs. 1, 2, 4 and 5 (Fig. 1 via src/fig_framework.py)

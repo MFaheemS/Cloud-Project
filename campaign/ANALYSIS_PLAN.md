@@ -52,6 +52,57 @@
 6. **Accuracy of 4-bit and 8-bit models:** McNemar's exact test on the shared prompts, one outcome per prompt. This
    uses the existing responses, and was calculated before this plan was published (`reproduction/paired_accuracy.py`).
 
+## Additions on 2026-12-30, before any new run was analysed
+
+The analysis code (`src/campaign_analysis.py`, `src/placement.py`) was written and tested on artificial data
+(`src/test_campaign_analysis.py`, `src/test_placement.py`). Nothing above was changed. Writing the code made these
+details explicit:
+
+- Question 2: the margin is +/-ln(1.05) on the log ratio, which is slightly stricter than -5% on the lower side. The
+  main test has 6 degrees of freedom with nine pairs. The 90% interval belongs to this test.
+- Question 3: the intervals resample only three runs per configuration, so they are probably too narrow. The paper says so.
+- Question 4: the total rate of four clients spreads the tokens of each request evenly over its duration, in 10-s bins.
+- Question 5: rate and power are averages from second 10 of each fixed-clock run. If the sustained clock is outside the
+  fixed clocks, the line is extended by at most 10%. Beyond that, the explanation counts as not testable.
+- Time constants of temperature and rate over the full run are exploratory and are labelled so.
+
+7. **Does a better rate estimate improve edge-cloud placement?** Requests of 128 tokens arrive at random (Poisson) at
+   80% of the cold delivered rate. Each goes to the edge or to the cloud. A request is late after 5 s.
+   - Policies: all edge; all cloud; a fixed split (edge share = 90% of the estimated rate / demand); a deadline rule
+     that also sees the edge queue. The split and the deadline rule use the cold rate, the bounded 300-s fit, the
+     stopping rule, or the true 20-minute rate. The deadline rule is also run with a 60-s moving average, which needs no
+     benchmark.
+   - Reported for every policy: share of late requests, share sent to the cloud, and 95th percentile of the latency.
+   - Method: replay of the measured main runs. Estimates come from the other runs of the same configuration, never from the
+     replayed run. Ten arrival sequences are averaged; the run is the unit of analysis.
+   - The cloud is an assumption (3 s for each request), not a measurement. Sensitivity: cloud 2 to 4 s, deadline 4 to
+     10 s, demand 50 to 120%.
+   - Check on the real GPU (RTX 3050, Qwen2.5 1.5B 4-bit, `campaign/run_placement.py`): three policies, two repeats, with
+     the same arrivals. The replay is accepted if late and cloud shares are within 10 percentage points of the real
+     run in every case. Otherwise the paper reports the difference and draws no conclusion from the replay alone.
+   - If the moving average is as good as the estimators, the paper says so. The estimators are then useful only where the
+     split must be fixed before the system runs.
+
+## Changes
+
+- **2026-12-30, before any result of the new runs was seen.** Reason: download size and time on the test machines.
+  - The RTX 4070 measures the two Qwen2.5 1.5B models (`--pair`) and no fixed clocks. Llama 3.2 3B is not measured.
+  - The RTX 3050 measures Qwen2.5 1.5B and Llama 3.2 1B, each with 4 and 8 bits. Llama 3.2 1B replaces the 3B model as the
+    second model family, because it is smaller and fits in 4 GB. Qwen2.5 0.5B is measured last, if there is time.
+  - The other workloads (question 4) and the 40-minute run are measured on the RTX 4070 instead of the RTX 3050.
+  - Question 2 still has nine laptop pairs: Qwen2.5 1.5B on both laptops and Llama 3.2 1B on the RTX 3050.
+  - Question 5 uses the RTX 3050 only.
+  - The real placement runs (question 7) start with one repeat of each policy. The second repeat follows if there is time, and
+    the paper states the number.
+- Room temperature is read by hand from a thermometer in the room where both laptops stand (`campaign/room_readings.csv`).
+- **Publication of this version.** The additions and changes of 2026-12-30 were written before the first new run started, but
+  they were published only that night, after the main runs on both laptops had finished and before `src/campaign_analysis.py`
+  or the replay in `src/placement.py` was run on any new data. One use came earlier, as planned: `campaign/run_placement.py`
+  estimated the rates for the real placement runs from the three RTX 3050 runs of Qwen2.5 1.5B 4-bit. Seen by then: the
+  progress lines of RTX 3050 runs (speed and temperature every two minutes), the number of requests and the start temperature
+  of every run, and the late and cloud shares of the first two placement runs. No setting, margin or method was changed after
+  the first new run started.
+
 ## Reporting rules
 
 - Whatever the outcome, all five estimators and all devices are reported, including where the stopping rule loses.

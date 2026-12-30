@@ -9,7 +9,7 @@ of continuous LLM load, and cools down again. One run takes about 25-30 minutes.
    https://github.com/ollama/ollama/releases/download/v0.24.0/OllamaSetup.exe
    The script stops if the version is different, because results from different versions cannot be compared.
 2. Install **Python 3.11 or newer** from python.org and tick "Add python.exe to PATH".
-3. Copy this folder to a drive with enough free space: 4 GB for the RTX 3050 and the RTX 3070, 9 GB for the RTX 4070.
+3. Copy this folder to a drive with enough free space: 4 GB for the models.
 
 ## Before every session
 
@@ -24,10 +24,11 @@ of continuous LLM load, and cools down again. One run takes about 25-30 minutes.
 
 | Double-click | What it does | RTX 3050 laptop | RTX 4070 laptop | RTX 3070 PC |
 |---|---|---|---|---|
-| `RUN_MAIN.bat` | repeated cold starts | 9 runs, about 4.2 h | 12 runs, about 5.6 h | - |
-| `RUN_WORKLOAD.bat` | long prompt and output, 4 clients, 50% duty | 6 runs, about 2.8 h | - | - |
-| `RUN_LONG.bat` | one 40-minute run | about 50 min | - | - |
-| `RUN_CLOCKS_AS_ADMIN.bat` | fixed GPU clocks (right-click, *Run as administrator*) | about 30 min | about 30 min | - |
+| `RUN_MAIN.bat` | repeated cold starts | 12 runs, about 5.6 h | 6 runs, about 2.8 h (start with `.\RUN_MAIN.bat --pair`) | - |
+| `RUN_WORKLOAD.bat` | long prompt and output, 4 clients, 50% duty | - | 6 runs, about 2.8 h | - |
+| `RUN_LONG.bat` | one 40-minute run | - | about 50 min | - |
+| `RUN_CLOCKS_AS_ADMIN.bat` | fixed GPU clocks (right-click, *Run as administrator*) | about 30 min | - | - |
+| `RUN_PLACEMENT.bat` | real edge-cloud placement, after `RUN_MAIN.bat` | 3 runs, about 1.4 h (`--reps 1`) | - | - |
 | `RUN_FRIEND_3070.bat` | two models, two repeats | - | - | 4 runs, about 1 h 45 min |
 
 The runs do not have to be done in one sitting. Any free half hour completes one run.
