@@ -101,6 +101,13 @@ and 2 are):
 
     python finalize.py --responses path/to/folder
 
+## Paired comparison of quantization levels
+
+    python paired_accuracy.py
+
+This repeats McNemar's exact test from `results/accuracy_per_prompt.csv` and writes `results/accuracy_paired.csv`.
+To score the responses again first, add `--responses path/to/folder` (needs steps 1 and 2).
+
 ## Why new scores may differ
 
 - Even at temperature 0, output can change with the Ollama or llama.cpp version

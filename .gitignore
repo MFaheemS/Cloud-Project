@@ -9,3 +9,7 @@ results_new/
 experiments/new_runs/
 reproduction/data/
 reproduction/new_results/
+campaign/models/
+campaign/server.log
+campaign/data_*.zip
+campaign/data/smoke_*

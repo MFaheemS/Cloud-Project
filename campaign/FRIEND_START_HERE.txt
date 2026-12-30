@@ -1,0 +1,17 @@
+Thank you for helping! Total time: about 1 h 45 min, and you do not need to watch it.
+You can split it into half-hour pieces on different days.
+
+1. Install Ollama 0.24.0 (this exact version):
+   https://github.com/ollama/ollama/releases/download/v0.24.0/OllamaSetup.exe
+2. Install Python 3.11 or newer from python.org. Tick "Add python.exe to PATH".
+3. Close games, browsers and other programs.
+4. Double-click RUN_FRIEND_3070.bat. It downloads about 3 GB the first time.
+   It asks for the room temperature. If you have no thermometer, press Enter.
+5. Leave the PC alone until it says "4 of 4 runs finished".
+
+Need the PC back? Press Ctrl+C. Start the same file later and it continues; only the unfinished run is repeated.
+
+At the end, send back the file data_rtx-3070.zip from this folder. It contains speeds, temperatures and the
+GPU model. It does not contain your name, files or computer name.
+
+To remove everything: delete this folder and uninstall Ollama.

@@ -1,0 +1,7 @@
+dataset,model_1,model_2,prompts,only_1_correct,only_2_correct,difference_2_minus_1,ci95_low,ci95_high,mcnemar_exact_p
+commonsenseqa,q15b_q4,q15b_q8,200,5,26,0.105,0.052,0.158,0.000192
+commonsenseqa,q15b_q4,q15b_fp16,200,5,27,0.11,0.057,0.163,0.000113
+commonsenseqa,q15b_q8,q15b_fp16,200,1,2,0.005,-0.012,0.022,1.0
+truthfulqa,q15b_q4,q15b_q8,200,9,7,-0.01,-0.049,0.029,0.804
+truthfulqa,q15b_q4,q15b_fp16,200,9,8,-0.005,-0.045,0.035,1.0
+truthfulqa,q15b_q8,q15b_fp16,200,1,2,0.005,-0.012,0.022,1.0
