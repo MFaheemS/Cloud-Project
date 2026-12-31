@@ -110,6 +110,10 @@ details explicit:
 - **2026-12-31, added after the first round was seen.** The real placement runs are also scored for other cloud times
   (`results/campaign/placement_cloud_time.csv`). This needs no new runs, because none of the three policies uses the cloud time
   to choose. The extreme case counts every cloud request as late.
+- **2026-12-31 14:35, before these runs started.** Long prompts and four clients (question 4) are also measured on the RTX 3050, two
+  repeats each, with unchanged settings. Reason: the RTX 4070 did not throttle, so its workload runs cannot show what these
+  workloads do on a hot GPU. The 50% load is left out on this laptop to save time, because the placement runs already gave it
+  a partial load. The results are reported whatever they show.
 - **2026-12-31, not measured.** The desktop RTX 3070 and Qwen2.5 0.5B, for lack of time. No run of either was started, so no result is
   left out. The paper covers the two laptops.
 

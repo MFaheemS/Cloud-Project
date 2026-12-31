@@ -25,7 +25,7 @@ of continuous LLM load, and cools down again. One run takes about 25-30 minutes.
 | Double-click | What it does | RTX 3050 laptop | RTX 4070 laptop | RTX 3070 PC |
 |---|---|---|---|---|
 | `RUN_MAIN.bat` | repeated cold starts | 12 runs, about 5.6 h | 6 runs, about 2.8 h (start with `.\RUN_MAIN.bat --pair`) | - |
-| `RUN_WORKLOAD.bat` | long prompt and output, 4 clients, 50% duty | - | 6 runs, about 2.8 h | - |
+| `RUN_WORKLOAD.bat` | long prompt and output, 4 clients, 50% duty | long prompt and 4 clients only: `run_campaign.py --part workload --only long par4`, 4 runs, about 2 h | 6 runs, about 2.8 h | - |
 | `RUN_LONG.bat` | one 40-minute run | about 1 h | about 50 min | - |
 | `RUN_CLOCKS_AS_ADMIN.bat` | fixed GPU clocks (right-click, *Run as administrator*) | about 30 min | - | - |
 | `RUN_PLACEMENT.bat` | real edge-cloud placement, after `RUN_MAIN.bat` | 6 runs, about 3 h (`--reps 1`: 3 runs) | - | - |

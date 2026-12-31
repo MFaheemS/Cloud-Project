@@ -75,6 +75,7 @@ def build():
     main = [x for x in runs if x.part == "main"]
     put("n_valid", str(len(runs)), "runs"), put("n_rejected", str(len(rejected)), "rejected.csv")
     put("n_main", str(len(main)), "runs")
+    assert [r[3] for r in rejected] == ["the charger was disconnected during the run"]  # "one run was repeated" in the text
     rows = [r for r in table("runs.csv")]
     per = defaultdict(list)
     for r in rows:
@@ -178,10 +179,21 @@ def build():
                 by[r["model"]].append(r)
             put(f"err.{d}.{m}", num(np.mean([np.mean([abs(float(r["error_pct"])) for r in v]) for v in by.values()])), "q3_estimates.csv")
             put(f"time.{d}.{m}", num(np.mean([float(r["measuring_s"]) for r in q]), 0), "q3_estimates.csv")
-    wl = [abs(float(r["error_pct"])) for r in table("q3_estimates.csv") if r["part"] == "workload" and r["workload"] in ("long", "duty50")]
-    put("maxerr.wl", num(max(wl)), "q3_estimates.csv")
-    par4 = [r for r in table("q3_estimates.csv") if r["workload"] == "par4"]
-    assert all(max(abs(float(r["error_pct"])) for r in par4 if r["estimator"] == m) > 5 for m in ca.METHODS)   # "no estimator worked"
+    # Additional workloads, one laptop at a time: only the RTX 3050 throttles
+    extra = [r for r in table("q3_estimates.csv") if r["part"] == "workload"]
+    err = lambda d, works, ms=ca.METHODS: [abs(float(r["error_pct"])) for r in extra                          # noqa: E731
+                                           if DEV[r["device"]] == d and r["workload"] in works and r["estimator"] in ms]
+    put("maxerr.wl", num(max(err("4070", ("long", "duty50")))), "q3_estimates.csv")
+    assert all(max(err("4070", ("par4",), (m,))) > 5 for m in ca.METHODS)              # "no estimator worked"
+    for m in ca.METHODS:
+        v = err("3050", ("long", "par4"), (m,))
+        put(f"wl3050.{m}", num(np.mean(v)), "q3_estimates.csv"), put(f"wl3050_worst.{m}", num(max(v)), "q3_estimates.csv")
+    mean = {m: np.mean(err("3050", ("long", "par4"), (m,))) for m in ca.METHODS}
+    assert mean["stopping_rule"] < mean["direct_300"] < mean["exp_300_bounded"] < mean["cold_60"]   # order stated in the text
+    for d, w in sorted({(DEV[r["device"]], r["workload"]) for r in extra}):
+        for m in ca.METHODS:
+            v = err(d, (w,), (m,))
+            put(f"wl_err.{d}.{w}.{m}", span(v), "q3_estimates.csv"), put(f"wl_worst.{d}.{w}.{m}", num(max(v)), "q3_estimates.csv")
     capped = [r for r in e if r["estimator"] == "stopping_rule" and r["flag"] == "no_plateau"]
     put("capped", f"{len(capped)} of {sum(r['estimator'] == 'stopping_rule' and r['device'] == A for r in e)}", "q3_estimates.csv")
     assert all(r["device"] == A for r in capped)
@@ -274,7 +286,7 @@ def build():
     put("base_prompt", span([i["prompt_tokens"] for x in main for i in x.req], 0), "requests.csv")
     put("long_out", span([i["tokens"] for i in q], 0), "requests.csv")
     put("base_out", span([i["tokens"] for x in main for i in x.req], 0), "requests.csv")
-    p4 = [x for x in runs if x.work == "par4"]
+    p4 = [x for x in runs if x.work == "par4" and DEV[x.device] == "4070"]             # the unexplained case
     bins = [x.rate((t, t + 120)) for x in p4 for t in range(0, 1200, 120)]
     put("par4_bins", span(bins, 0), "raw runs"), put("par4_clock", span([x.tel(x.clock, (t, t + 120)) for x in p4 for t in range(0, 1200, 120)], 0), "raw runs")
     for r in table("devices.csv"):

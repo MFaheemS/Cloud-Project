@@ -51,7 +51,7 @@ def fill(s, V):
     head = lambda k, name: (f"{name} & {v[f'cold.{k}']} $\\pm$ {v[f'cold_sd.{k}']} & {v[f'ref.{k}']} $\\pm$ {v[f'ref_sd.{k}']} & ")  # noqa: E731
     clock = lambda k: f"{v[f'clock0.{k}']} $\\rightarrow$ {v[f'clock1.{k}']} \\\\"  # noqa: E731
     clocks = clock_text(V)
-    room = {"1": "read by hand once, before the runs", "2": "read by hand twice, but not during the second placement round"}[v["room_n"]]
+    room = {"1": "read by hand once, before the runs", "2": "read by hand twice, but not during the second placement round and the additional workloads on the RTX 3050"}[v["room_n"]]
     for mark, text in (("@@CLOCKS@@", clocks[0]), ("@@CLOCKS_DISCUSSION@@", clocks[1]), ("@@CLOCKS_OBJECTIVE@@", clocks[2]), ("@@ROOM@@", room)):
         assert s.count(mark) == 1, mark
         s = s.replace(mark, text)

@@ -454,6 +454,7 @@ def main():
     ap.add_argument("--reps", type=int, help="repeats (default: main 3, workload 2, clocks 2, long 1)")
     ap.add_argument("--pair", action="store_true", help="main runs with the two Qwen2.5 1.5B models only")
     ap.add_argument("--models", nargs="+", choices=sorted(MODELS), help="main runs with these models only")
+    ap.add_argument("--only", nargs="+", choices=[w for w in WORKLOADS if w != "base"], help="workload runs with these workloads only")
     ap.add_argument("--hours", type=float, default=1e6)
     ap.add_argument("--room", help="room temperature in C; 'none' if not measured")
     ap.add_argument("--smoke", action="store_true")
@@ -468,6 +469,8 @@ def main():
     name = re.sub(r"[^a-z0-9]+", "-", optional(nv.nvmlDeviceGetName, GPU).lower().replace("nvidia", "").replace("geforce", "")).strip("-")
     base = HERE / "data" / ("smoke_" * a.smoke + name)
     plan = schedule(a.part, reps, a.pair, a.models) if a.part != "clocks" else []
+    if a.only and a.part == "workload":
+        plan = [x for x in plan if x[2] in a.only]               # the order of the full schedule is kept
     if a.list:
         for run_id, *_ in plan:
             print("done   " if finished(base / a.part / run_id) else "to do  ", run_id)

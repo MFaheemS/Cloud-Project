@@ -169,17 +169,21 @@ Two laptops (RTX 3050 and RTX 4070), three 20-minute cold-start runs per configu
 | RTX 3050, Llama 3.2 1B Q8_0 | 125.8 | 85.4 | 32.1% |
 | RTX 4070, Qwen2.5 1.5B Q4_K_M | 210.0 | 209.4 | 0.3% |
 | RTX 4070, Qwen2.5 1.5B Q8_0 | 137.4 | 137.8 | -0.3% |
+| RTX 3050, 1.5B Q4_K_M, long prompts (two runs) | 111.9 | 72.5 | 35.2% |
+| RTX 3050, 1.5B Q4_K_M, four clients (two runs) | 160.0 | 106.3 | 33.6% |
 
 - **The 4-bit advantage shrinks, but it does not vanish.** On the RTX 3050 it falls from 23.9% to 11.8% (Qwen) and from
   32.5% to 12.6% (Llama). On the RTX 4070, which did not throttle, it stays at about 52%.
 - **The stopping rule is the most accurate of the five estimators, but it is slow and not reliable enough.** Its mean error is 2.3% after
   658 s, against 7.4% for the bounded fit after 300 s. It was within 5% in 16 of 18 runs; the target was 90%.
+  With long prompts and four clients on the RTX 3050, its mean error was 3.8%. The 300-s fit failed there: 40.4%, against 20.2%
+  for direct measurement.
 - **Placement (two real runs per policy, means).** Late requests: 84.7% for a split based on the cold rate, 14.5% with the
   stopping rule, 0.2% with a moving average. The replay did not pass its check, so no conclusion is drawn from it.
   The order of the policies does not depend on the assumed cloud time.
 - **Fixed clocks.** The rate at a fixed clock predicts the sustained rate with an error of 2.1% (4-bit) and 1.3% (8-bit). The limit was 5%, so the lower clock explains the sustained rate.
-- **Limits.** Two laptops, small models, a room at 13–14 °C, and an assumed cloud time. All runs on the RTX 3050 were still
-  falling at 20 minutes. The slowdown with four parallel clients on the RTX 4070 is not explained.
+- **Limits.** Two laptops, small models, a room at 13–14 °C (not read during the last runs), and an assumed cloud time. All 12 main runs on the
+  RTX 3050 were still falling at 20 minutes. The slowdown with four parallel clients on the RTX 4070 is not explained.
 
 ## Findings of the first version (single runs, now development data)
 
