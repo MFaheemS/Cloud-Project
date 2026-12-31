@@ -1,0 +1,41 @@
+{
+ "model_tag": "l1b_q8",
+ "model": "llama3.2:1b-instruct-q8_0",
+ "model_digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+ "workload": "base",
+ "workload_settings": {
+  "tokens": 128,
+  "long_prompt": false,
+  "clients": 1,
+  "duty": 1.0
+ },
+ "load_s": 1200,
+ "num_ctx": 2048,
+ "gate": {
+  "start_c": 51,
+  "wait_s": 948,
+  "limit_c": 51
+ },
+ "residency": {
+  "size": 1647222784,
+  "size_vram": 1647222784
+ },
+ "started": "2026-12-30T20:28:57+0500",
+ "machine": {
+  "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "vram_mib": 4096,
+  "driver": "610.91",
+  "vbios": "94.07.3a.00.b2",
+  "default_power_limit_w": 60.0,
+  "max_sm_mhz": 2100,
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "ram_gb": 16,
+  "battery": true,
+  "ollama": "0.24.0"
+ },
+ "rep": 3,
+ "order": 10,
+ "load_start_t": 10.001,
+ "valid": true
+}

@@ -1,4 +1,4 @@
-# Thermally Mandated Offloading: Why Quantization Gains Vanish Under Sustained Edge LLM Inference
+# Thermally Mandated Offloading: Why Quantization Gains Shrink Under Sustained Edge LLM Inference
 
 Measurement scripts, raw data, and analysis for a study of sustained LLM
 inference on a thermally constrained consumer GPU.
@@ -7,12 +7,17 @@ Group G12, Cloud Computing 100-Day Research Assignment. Approved direction:
 Edge–Cloud Intelligence. Faheem (23i-0728, Primary Researcher) and
 Irtaza Kazmi (23i-6001, Co-Researcher).
 
+**The revised paper is in [paper/revised/](paper/revised/main.tex) and uses the repeated runs of part D.** The repeated runs
+changed the main result: the speed advantage of 4-bit quantization shrinks on a laptop GPU that throttles, but it does not
+vanish. Parts A to C belong to the first version of the paper, whose single runs are now development data only.
+
 ## What can be reproduced
 
 | Part | What you need | Expected result |
 |---|---|---|
 | **A. Analysis:** Tables IV–VI, Figs. 1–5, and other telemetry numbers in the text | Python only; about 1 minute | Matches the files in `results/` |
 | **B. Accuracy:** Table III | Ollama and four models; an NVIDIA GPU is recommended | Similar scores, not necessarily identical |
+| **D. Repeated runs (revised paper):** Tables IV–VI, Figs. 1–5 | Python only; about 1 minute | Matches the files in `results/campaign/` |
 | **C. New GPU measurements** | NVIDIA GPU, Ollama; about 2 hours plus cooling time | The same overall pattern, not the same numbers |
 
 Tables I and II are descriptive, so nothing is calculated for them. Table and figure numbers refer to the article source, `paper/main.tex`.
@@ -140,18 +145,45 @@ thermally limited GPU, check whether:
 
 A GPU with better cooling may not show this pattern.
 
-## D. Repeated runs on several machines (in progress)
+## D. Repeated runs (revised paper)
 
-The runs above were measured once per configuration. They are now used only as development data. The repeated
-runs, their analysis plan and the scripts for the test machines are in [campaign/](campaign/README.md). The plan was
-written before the new runs, and it lists its changes with dates: [campaign/ANALYSIS_PLAN.md](campaign/ANALYSIS_PLAN.md).
+Two laptops (RTX 3050 and RTX 4070), three 20-minute cold-start runs per configuration, two runs per additional workload, one
+40-minute run on each laptop, and six real placement runs (two per policy). The scripts for the measurements are in
+[campaign/](campaign/README.md). The plan was written before the new runs, and it lists its changes with dates:
+[campaign/ANALYSIS_PLAN.md](campaign/ANALYSIS_PLAN.md).
 
-    python src/test_campaign_analysis.py          test the analysis on artificial data with known answers
-    python src/test_placement.py                  test the placement replay against queueing theory
-    python src/campaign_analysis.py               analyse campaign/data/ (add files from other machines with --add)
-    python src/placement.py                       compare the placement policies
+    python src/test_campaign_analysis.py    test the analysis on artificial data with known answers
+    python src/test_placement.py            test the placement replay against queueing theory
+    python src/campaign_analysis.py         analyse campaign/data/ (add files from other machines with --add)
+    python src/placement.py                 compare the placement policies
+    python src/campaign_figures.py          draw the five figures of the revised paper
+    python src/build_article.py             write paper/revised/main.tex with all numbers filled in
 
-## Main findings
+### Findings of the repeated runs
+
+| Laptop and model | Cold (tok/s) | 20-min sustained (tok/s) | Loss |
+|---|---|---|---|
+| RTX 3050, Qwen2.5 1.5B Q4_K_M | 118.5 | 73.8 | 37.7% |
+| RTX 3050, Qwen2.5 1.5B Q8_0 | 95.7 | 66.0 | 31.0% |
+| RTX 3050, Llama 3.2 1B Q4_K_M | 166.6 | 96.2 | 42.2% |
+| RTX 3050, Llama 3.2 1B Q8_0 | 125.8 | 85.4 | 32.1% |
+| RTX 4070, Qwen2.5 1.5B Q4_K_M | 210.0 | 209.4 | 0.3% |
+| RTX 4070, Qwen2.5 1.5B Q8_0 | 137.4 | 137.8 | -0.3% |
+
+- **The 4-bit advantage shrinks, but it does not vanish.** On the RTX 3050 it falls from 23.9% to 11.8% (Qwen) and from
+  32.5% to 12.6% (Llama). On the RTX 4070, which did not throttle, it stays at about 52%.
+- **The stopping rule is the most accurate of the five estimators, but it is slow and not reliable enough.** Its mean error is 2.3% after
+  658 s, against 7.4% for the bounded fit after 300 s. It was within 5% in 16 of 18 runs; the target was 90%.
+- **Placement (two real runs per policy, means).** Late requests: 84.7% for a split based on the cold rate, 14.5% with the
+  stopping rule, 0.2% with a moving average. The replay did not pass its check, so no conclusion is drawn from it.
+  The order of the policies does not depend on the assumed cloud time.
+- **Fixed clocks.** The rate at a fixed clock predicts the sustained rate with an error of 2.1% (4-bit) and 1.3% (8-bit). The limit was 5%, so the lower clock explains the sustained rate.
+- **Limits.** Two laptops, small models, a room at 13–14 °C, and an assumed cloud time. All runs on the RTX 3050 were still
+  falling at 20 minutes. The slowdown with four parallel clients on the RTX 4070 is not explained.
+
+## Findings of the first version (single runs, now development data)
+
+Point 1 below is not confirmed by the repeated runs.
 
 The published runs used an RTX 3050 Laptop GPU (4 GB) and Ollama. Each run had 15
 minutes of continuous load, with one run per configuration. Decode throughput is
@@ -184,7 +216,7 @@ The FP16 run should not be read as an effect of quantization, because both the
 precision and the CPU/GPU split changed. Why Q4 lost its speed advantage has not
 been tested.
 
-## Limitations
+## Limitations of the first version
 
 - One GPU, one model family, and one run per configuration.
 - Room temperature was not recorded, and starting GPU temperatures differed.
@@ -194,9 +226,6 @@ been tested.
 - The pilot run's model was not recorded, so it cannot be compared directly with
   the other runs.
 
-Planned work includes repeated runs, a second GPU, a 3B model, recorded room
-temperature, and fixed-clock tests.
-
 ## Repository layout
 
     src/reproduce_all.py         runs the analysis and the automatic check
@@ -204,6 +233,10 @@ temperature, and fixed-clock tests.
     src/estimators.py            estimators for the repeated runs, with fixed settings
     src/campaign_analysis.py     analysis of the repeated runs
     src/placement.py             placement policies and their replay
+    src/campaign_figures.py      figures of the revised paper
+    src/paper_values.py          every number of the repeated runs that the revised paper uses
+    src/build_article.py         writes paper/revised/main.tex from article_template.tex
+    paper/revised/               revised article and its figures
     campaign/                    scripts and analysis plan for the repeated runs
     src/paper_stats.py           Tables IV and VI, Fig. 3, data for Figs. 4-5, significance tests
     src/thermal_estimator.py     estimator and Table V

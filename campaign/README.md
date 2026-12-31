@@ -26,9 +26,9 @@ of continuous LLM load, and cools down again. One run takes about 25-30 minutes.
 |---|---|---|---|---|
 | `RUN_MAIN.bat` | repeated cold starts | 12 runs, about 5.6 h | 6 runs, about 2.8 h (start with `.\RUN_MAIN.bat --pair`) | - |
 | `RUN_WORKLOAD.bat` | long prompt and output, 4 clients, 50% duty | - | 6 runs, about 2.8 h | - |
-| `RUN_LONG.bat` | one 40-minute run | - | about 50 min | - |
+| `RUN_LONG.bat` | one 40-minute run | about 1 h | about 50 min | - |
 | `RUN_CLOCKS_AS_ADMIN.bat` | fixed GPU clocks (right-click, *Run as administrator*) | about 30 min | - | - |
-| `RUN_PLACEMENT.bat` | real edge-cloud placement, after `RUN_MAIN.bat` | 3 runs, about 1.4 h (`--reps 1`) | - | - |
+| `RUN_PLACEMENT.bat` | real edge-cloud placement, after `RUN_MAIN.bat` | 6 runs, about 3 h (`--reps 1`: 3 runs) | - | - |
 | `RUN_FRIEND_3070.bat` | two models, two repeats | - | - | 4 runs, about 1 h 45 min |
 
 The runs do not have to be done in one sitting. Any free half hour completes one run.

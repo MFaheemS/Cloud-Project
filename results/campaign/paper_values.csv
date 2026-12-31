@@ -1,0 +1,628 @@
+key,value,source
+n_valid,48,runs
+n_rejected,0,rejected.csv
+n_main,18,runs
+cold.3050.l1b_q4,166.6,q1_loss.csv
+cold_sd.3050.l1b_q4,0.1,q1_loss.csv
+ref.3050.l1b_q4,96.2,q1_loss.csv
+ref_sd.3050.l1b_q4,1.7,q1_loss.csv
+loss.3050.l1b_q4,42.2,q1_loss.csv
+loss_sd.3050.l1b_q4,1.1,q1_loss.csv
+loss_range.3050.l1b_q4,41.1 and 43.3,q1_loss.csv
+loss_ci.3050.l1b_q4,39.6 to 44.9,q1_loss.csv
+clock0.3050.l1b_q4,1573,runs.csv
+clock1.3050.l1b_q4,870,runs.csv
+j0.3050.l1b_q4,0.438,runs.csv
+j1.3050.l1b_q4,0.466,runs.csv
+temp.3050.l1b_q4,88.5,runs.csv
+p0.3050.l1b_q4,55.7,runs.csv
+p1.3050.l1b_q4,36.6,runs.csv
+slow.3050.l1b_q4,98.2,runs.csv
+dj.3050.l1b_q4,6.5,runs.csv
+cold.3050.l1b_q8,125.8,q1_loss.csv
+cold_sd.3050.l1b_q8,0.1,q1_loss.csv
+ref.3050.l1b_q8,85.4,q1_loss.csv
+ref_sd.3050.l1b_q8,1.8,q1_loss.csv
+loss.3050.l1b_q8,32.1,q1_loss.csv
+loss_sd.3050.l1b_q8,1.5,q1_loss.csv
+loss_range.3050.l1b_q8,31.1 and 33.7,q1_loss.csv
+loss_ci.3050.l1b_q8,28.4 to 35.7,q1_loss.csv
+clock0.3050.l1b_q8,1639,runs.csv
+clock1.3050.l1b_q8,766,runs.csv
+j0.3050.l1b_q8,0.557,runs.csv
+j1.3050.l1b_q8,0.519,runs.csv
+temp.3050.l1b_q8,88.4,runs.csv
+p0.3050.l1b_q8,55.8,runs.csv
+p1.3050.l1b_q8,36.8,runs.csv
+slow.3050.l1b_q8,96.8,runs.csv
+dj.3050.l1b_q8,$-$6.8,runs.csv
+cold.3050.q15b_q4,118.5,q1_loss.csv
+cold_sd.3050.q15b_q4,0.1,q1_loss.csv
+ref.3050.q15b_q4,73.8,q1_loss.csv
+ref_sd.3050.q15b_q4,1.5,q1_loss.csv
+loss.3050.q15b_q4,37.7,q1_loss.csv
+loss_sd.3050.q15b_q4,1.3,q1_loss.csv
+loss_range.3050.q15b_q4,36.4 and 39.0,q1_loss.csv
+loss_ci.3050.q15b_q4,34.5 to 40.9,q1_loss.csv
+clock0.3050.q15b_q4,1607,runs.csv
+clock1.3050.q15b_q4,930,runs.csv
+j0.3050.q15b_q4,0.590,runs.csv
+j1.3050.q15b_q4,0.583,runs.csv
+temp.3050.q15b_q4,88.5,runs.csv
+p0.3050.q15b_q4,56.6,runs.csv
+p1.3050.q15b_q4,36.7,runs.csv
+slow.3050.q15b_q4,99.5,runs.csv
+dj.3050.q15b_q4,$-$1.1,runs.csv
+cold.3050.q15b_q8,95.7,q1_loss.csv
+cold_sd.3050.q15b_q8,0.1,q1_loss.csv
+ref.3050.q15b_q8,66.0,q1_loss.csv
+ref_sd.3050.q15b_q8,1.4,q1_loss.csv
+loss.3050.q15b_q8,31.0,q1_loss.csv
+loss_sd.3050.q15b_q8,1.4,q1_loss.csv
+loss_range.3050.q15b_q8,29.9 and 32.6,q1_loss.csv
+loss_ci.3050.q15b_q8,27.4 to 34.5,q1_loss.csv
+clock0.3050.q15b_q8,1639,runs.csv
+clock1.3050.q15b_q8,817,runs.csv
+j0.3050.q15b_q8,0.723,runs.csv
+j1.3050.q15b_q8,0.657,runs.csv
+temp.3050.q15b_q8,88.5,runs.csv
+p0.3050.q15b_q8,57.1,runs.csv
+p1.3050.q15b_q8,37.4,runs.csv
+slow.3050.q15b_q8,98.9,runs.csv
+dj.3050.q15b_q8,$-$9.1,runs.csv
+cold.4070.q15b_q4,210.0,q1_loss.csv
+cold_sd.4070.q15b_q4,0.7,q1_loss.csv
+ref.4070.q15b_q4,209.4,q1_loss.csv
+ref_sd.4070.q15b_q4,0.2,q1_loss.csv
+loss.4070.q15b_q4,0.3,q1_loss.csv
+loss_sd.4070.q15b_q4,0.3,q1_loss.csv
+loss_range.4070.q15b_q4,$-$0.1 and 0.5,q1_loss.csv
+loss_ci.4070.q15b_q4,$-$0.5 to 1.0,q1_loss.csv
+clock0.4070.q15b_q4,2459,runs.csv
+clock1.4070.q15b_q4,2401,runs.csv
+j0.4070.q15b_q4,0.485,runs.csv
+j1.4070.q15b_q4,0.487,runs.csv
+temp.4070.q15b_q4,73.1,runs.csv
+p0.4070.q15b_q4,73.8,runs.csv
+p1.4070.q15b_q4,75.0,runs.csv
+slow.4070.q15b_q4,0.0,runs.csv
+dj.4070.q15b_q4,0.3,runs.csv
+cold.4070.q15b_q4.duty50,206.4,q1_loss.csv
+cold_sd.4070.q15b_q4.duty50,0.8,q1_loss.csv
+ref.4070.q15b_q4.duty50,207.7,q1_loss.csv
+ref_sd.4070.q15b_q4.duty50,1.5,q1_loss.csv
+loss.4070.q15b_q4.duty50,$-$0.6,q1_loss.csv
+loss_sd.4070.q15b_q4.duty50,1.1,q1_loss.csv
+loss_range.4070.q15b_q4.duty50,$-$1.4 and 0.2,q1_loss.csv
+clock0.4070.q15b_q4.duty50,2558,runs.csv
+clock1.4070.q15b_q4.duty50,2574,runs.csv
+j0.4070.q15b_q4.duty50,0.627,runs.csv
+j1.4070.q15b_q4.duty50,0.655,runs.csv
+temp.4070.q15b_q4.duty50,62.4,runs.csv
+p0.4070.q15b_q4.duty50,46.8,runs.csv
+p1.4070.q15b_q4.duty50,50.0,runs.csv
+slow.4070.q15b_q4.duty50,0.0,runs.csv
+dj.4070.q15b_q4.duty50,4.5,runs.csv
+cold.4070.q15b_q4.long,199.4,q1_loss.csv
+cold_sd.4070.q15b_q4.long,0.9,q1_loss.csv
+ref.4070.q15b_q4.long,198.6,q1_loss.csv
+ref_sd.4070.q15b_q4.long,0.5,q1_loss.csv
+loss.4070.q15b_q4.long,0.4,q1_loss.csv
+loss_sd.4070.q15b_q4.long,0.7,q1_loss.csv
+loss_range.4070.q15b_q4.long,$-$0.1 and 0.9,q1_loss.csv
+clock0.4070.q15b_q4.long,2410,runs.csv
+clock1.4070.q15b_q4.long,2306,runs.csv
+j0.4070.q15b_q4.long,0.504,runs.csv
+j1.4070.q15b_q4.long,0.481,runs.csv
+temp.4070.q15b_q4.long,74.7,runs.csv
+p0.4070.q15b_q4.long,77.2,runs.csv
+p1.4070.q15b_q4.long,77.9,runs.csv
+slow.4070.q15b_q4.long,0.0,runs.csv
+dj.4070.q15b_q4.long,$-$4.7,runs.csv
+cold.4070.q15b_q4.par4,263.3,q1_loss.csv
+cold_sd.4070.q15b_q4.par4,1.6,q1_loss.csv
+ref.4070.q15b_q4.par4,200.4,q1_loss.csv
+ref_sd.4070.q15b_q4.par4,21.4,q1_loss.csv
+loss.4070.q15b_q4.par4,23.9,q1_loss.csv
+loss_sd.4070.q15b_q4.par4,7.7,q1_loss.csv
+loss_range.4070.q15b_q4.par4,18.5 and 29.3,q1_loss.csv
+clock0.4070.q15b_q4.par4,2532,runs.csv
+clock1.4070.q15b_q4.par4,2552,runs.csv
+j0.4070.q15b_q4.par4,0.262,runs.csv
+j1.4070.q15b_q4.par4,0.352,runs.csv
+temp.4070.q15b_q4.par4,75.5,runs.csv
+p0.4070.q15b_q4.par4,67.8,runs.csv
+p1.4070.q15b_q4.par4,70.2,runs.csv
+slow.4070.q15b_q4.par4,0.0,runs.csv
+dj.4070.q15b_q4.par4,34.4,runs.csv
+cold.4070.q15b_q8,137.4,q1_loss.csv
+cold_sd.4070.q15b_q8,0.1,q1_loss.csv
+ref.4070.q15b_q8,137.8,q1_loss.csv
+ref_sd.4070.q15b_q8,0.2,q1_loss.csv
+loss.4070.q15b_q8,$-$0.3,q1_loss.csv
+loss_sd.4070.q15b_q8,0.1,q1_loss.csv
+loss_range.4070.q15b_q8,$-$0.5 and $-$0.2,q1_loss.csv
+loss_ci.4070.q15b_q8,$-$0.7 to 0.1,q1_loss.csv
+clock0.4070.q15b_q8,2553,runs.csv
+clock1.4070.q15b_q8,2543,runs.csv
+j0.4070.q15b_q8,0.649,runs.csv
+j1.4070.q15b_q8,0.689,runs.csv
+temp.4070.q15b_q8,71.9,runs.csv
+p0.4070.q15b_q8,70.7,runs.csv
+p1.4070.q15b_q8,75.4,runs.csv
+slow.4070.q15b_q8,0.0,runs.csv
+dj.4070.q15b_q8,6.1,runs.csv
+range.clock0.3050,1552--1661,runs.csv
+range.clock1.3050,748--950,runs.csv
+range.temp.3050,88.4--88.6,runs.csv
+range.p0.3050,55.2--57.1,runs.csv
+range.p1.3050,36.4--37.6,runs.csv
+range.slow.3050,95.9--99.8,runs.csv
+range.start.3050,49--51,runs.csv
+range.slope.3050,$-$1.07--$-$0.60,runs.csv
+falling.3050,12,runs.csv
+n.3050,12,runs.csv
+range.loss.3050,31.0--42.2,q1_loss.csv
+range.over.3050,44.9--73.2,q1_loss.csv
+range.clock0.4070,2420--2558,runs.csv
+range.clock1.4070,2401--2551,runs.csv
+range.temp.4070,71.6--73.3,runs.csv
+range.p0.4070,70.3--74.1,runs.csv
+range.p1.4070,74.4--76.0,runs.csv
+range.slow.4070,0.0,runs.csv
+range.start.4070,39--47,runs.csv
+range.slope.4070,$-$0.11--0.01,runs.csv
+falling.4070,0,runs.csv
+n.4070,6,runs.csv
+range.loss.4070,$-$0.3--0.3,q1_loss.csv
+range.over.4070,$-$0.3--0.3,q1_loss.csv
+maxloss.4070,0.5,runs.csv
+slope_abs.3050,0.60--1.07,runs.csv
+clockloss.q4,42--45,runs.csv
+clockloss.q8,50--53,runs.csv
+adv0.3050.q15b,23.9,runs.csv
+jsave0.3050.q15b,18.4,runs.csv
+jsave1.3050.q15b,11.2,runs.csv
+slope4abs.3050.q15b,0.76,runs.csv
+slope8abs.3050.q15b,0.92,runs.csv
+adv0.3050.l1b,32.5,runs.csv
+jsave0.3050.l1b,21.4,runs.csv
+jsave1.3050.l1b,10.1,runs.csv
+slope4abs.3050.l1b,0.82,runs.csv
+slope8abs.3050.l1b,0.95,runs.csv
+adv0.4070.q15b,52.8,runs.csv
+jsave0.4070.q15b,25.3,runs.csv
+jsave1.4070.q15b,29.4,runs.csv
+slope4abs.4070.q15b,0.01,runs.csv
+slope8abs.4070.q15b,0.08,runs.csv
+adv1.all,24.1,q2_equivalence.csv
+adv1r.all,24,q2_equivalence.csv
+adv1_ci.all,23.0 to 25.3,q2_equivalence.csv
+tost.all,not shown,q2_equivalence.csv
+adv1.3050.q15b,11.8,q2_equivalence.csv
+adv1r.3050.q15b,12,q2_equivalence.csv
+adv1_ci.3050.q15b,10.9 to 12.7,q2_equivalence.csv
+tost.3050.q15b,not shown,q2_equivalence.csv
+adv1.3050.l1b,12.6,q2_equivalence.csv
+adv1r.3050.l1b,13,q2_equivalence.csv
+adv1_ci.3050.l1b,8.1 to 17.4,q2_equivalence.csv
+tost.3050.l1b,not shown,q2_equivalence.csv
+adv1.4070.q15b,51.9,q2_equivalence.csv
+adv1r.4070.q15b,52,q2_equivalence.csv
+adv1_ci.4070.q15b,51.4 to 52.4,q2_equivalence.csv
+tost.4070.q15b,not shown,q2_equivalence.csv
+range.first_slow,92--107,raw runs
+range.slow_share,89.2--91.7,raw runs
+range.reach,109--196,raw runs
+range.loss_then,7--51,raw runs
+range.after120,26--37,raw runs
+t5_95,86--89,raw runs
+t5_95and,86 and 89,raw runs
+tau_t,45--50,time_constants.csv
+tau_y,"280--1,050",time_constants.csv
+tau_ratio0,6--22,time_constants.csv
+tau_ratio,6.2--22.0,time_constants.csv
+err.main.cold_60,37.8,q3_summary.csv
+worst.main.cold_60,76.2,q3_summary.csv
+err_ci.main.cold_60,36.8--38.8,q3_summary.csv
+time.main.cold_60,60,q3_summary.csv
+in5.main.cold_60,33.3,q3_summary.csv
+err.main.direct_300,21.0,q3_summary.csv
+worst.main.direct_300,39.1,q3_summary.csv
+err_ci.main.direct_300,20.3--21.8,q3_summary.csv
+time.main.direct_300,300,q3_summary.csv
+in5.main.direct_300,33.3,q3_summary.csv
+err.main.exp_300_free,7.5,q3_summary.csv
+worst.main.exp_300_free,26.4,q3_summary.csv
+err_ci.main.exp_300_free,6.4--8.7,q3_summary.csv
+time.main.exp_300_free,300,q3_summary.csv
+in5.main.exp_300_free,38.9,q3_summary.csv
+err.main.exp_300_bounded,7.4,q3_summary.csv
+worst.main.exp_300_bounded,26.4,q3_summary.csv
+err_ci.main.exp_300_bounded,6.3--8.7,q3_summary.csv
+time.main.exp_300_bounded,300,q3_summary.csv
+in5.main.exp_300_bounded,38.9,q3_summary.csv
+err.main.stopping_rule,2.3,q3_summary.csv
+worst.main.stopping_rule,7.0,q3_summary.csv
+err_ci.main.stopping_rule,1.7--3.0,q3_summary.csv
+time.main.stopping_rule,658,q3_summary.csv
+in5.main.stopping_rule,88.9,q3_summary.csv
+err_ref_900.cold_60,37.4,q3_summary.csv
+err_ref_900.direct_300,20.7,q3_summary.csv
+err_ref_900.exp_300_free,7.5,q3_summary.csv
+err_ref_900.exp_300_bounded,7.4,q3_summary.csv
+err_ref_900.stopping_rule,2.0,q3_summary.csv
+err_ref_1080.cold_60,38.5,q3_summary.csv
+err_ref_1080.direct_300,21.6,q3_summary.csv
+err_ref_1080.exp_300_free,7.3,q3_summary.csv
+err_ref_1080.exp_300_bounded,7.2,q3_summary.csv
+err_ref_1080.stopping_rule,2.8,q3_summary.csv
+err.workload.cold_60,11.1,q3_summary.csv
+worst.workload.cold_60,41.5,q3_summary.csv
+err_ci.workload.cold_60,7.8--14.5,q3_summary.csv
+time.workload.cold_60,60,q3_summary.csv
+in5.workload.cold_60,66.7,q3_summary.csv
+err.workload.direct_300,9.0,q3_summary.csv
+worst.workload.direct_300,38.6,q3_summary.csv
+err_ci.workload.direct_300,4.9--13.1,q3_summary.csv
+time.workload.direct_300,300,q3_summary.csv
+in5.workload.direct_300,66.7,q3_summary.csv
+err.workload.exp_300_free,11.1,q3_summary.csv
+worst.workload.exp_300_free,34.3,q3_summary.csv
+err_ci.workload.exp_300_free,10.4--11.7,q3_summary.csv
+time.workload.exp_300_free,300,q3_summary.csv
+in5.workload.exp_300_free,66.7,q3_summary.csv
+err.workload.exp_300_bounded,11.2,q3_summary.csv
+worst.workload.exp_300_bounded,34.3,q3_summary.csv
+err_ci.workload.exp_300_bounded,10.6--11.9,q3_summary.csv
+time.workload.exp_300_bounded,300,q3_summary.csv
+in5.workload.exp_300_bounded,66.7,q3_summary.csv
+err.workload.stopping_rule,10.0,q3_summary.csv
+worst.workload.stopping_rule,44.3,q3_summary.csv
+err_ci.workload.stopping_rule,4.7--15.2,q3_summary.csv
+time.workload.stopping_rule,245,q3_summary.csv
+in5.workload.stopping_rule,66.7,q3_summary.csv
+in5n.cold_60,6 of 18,q3_estimates.csv
+flags.cold_60,0,q3_estimates.csv
+err.3050.cold_60,56.5,q3_estimates.csv
+time.3050.cold_60,60,q3_estimates.csv
+err.4070.cold_60,0.3,q3_estimates.csv
+time.4070.cold_60,60,q3_estimates.csv
+in5n.direct_300,6 of 18,q3_estimates.csv
+flags.direct_300,0,q3_estimates.csv
+err.3050.direct_300,31.4,q3_estimates.csv
+time.3050.direct_300,300,q3_estimates.csv
+err.4070.direct_300,0.3,q3_estimates.csv
+time.4070.direct_300,300,q3_estimates.csv
+in5n.exp_300_free,7 of 18,q3_estimates.csv
+flags.exp_300_free,8,q3_estimates.csv
+err.3050.exp_300_free,11.1,q3_estimates.csv
+time.3050.exp_300_free,300,q3_estimates.csv
+err.4070.exp_300_free,0.2,q3_estimates.csv
+time.4070.exp_300_free,300,q3_estimates.csv
+in5n.exp_300_bounded,7 of 18,q3_estimates.csv
+flags.exp_300_bounded,9,q3_estimates.csv
+err.3050.exp_300_bounded,11.1,q3_estimates.csv
+time.3050.exp_300_bounded,300,q3_estimates.csv
+err.4070.exp_300_bounded,0.1,q3_estimates.csv
+time.4070.exp_300_bounded,300,q3_estimates.csv
+in5n.stopping_rule,16 of 18,q3_estimates.csv
+flags.stopping_rule,8,q3_estimates.csv
+err.3050.stopping_rule,3.3,q3_estimates.csv
+time.3050.stopping_rule,882,q3_estimates.csv
+err.4070.stopping_rule,0.2,q3_estimates.csv
+time.4070.stopping_rule,210,q3_estimates.csv
+maxerr.wl,1.4,q3_estimates.csv
+capped,8 of 12,q3_estimates.csv
+tau_high_n,6,q3_estimates.csv
+a_bound_n,3,q3_estimates.csv
+sens.rule.tolerance1pct_gap60s,4.3,q3_sensitivity.csv
+sens.rule.tolerance1pct_gap60s.worst,12.1,q3_sensitivity.csv
+sens.rule.tolerance1pct_gap60s.time,578,q3_sensitivity.csv
+sens.rule.tolerance1pct_gap120s,2.2,q3_sensitivity.csv
+sens.rule.tolerance1pct_gap120s.worst,7.5,q3_sensitivity.csv
+sens.rule.tolerance1pct_gap120s.time,665,q3_sensitivity.csv
+sens.rule.tolerance1pct_gap180s,2.0,q3_sensitivity.csv
+sens.rule.tolerance1pct_gap180s.worst,5.0,q3_sensitivity.csv
+sens.rule.tolerance1pct_gap180s.time,690,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap60s,13.7,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap60s.worst,41.0,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap60s.time,377,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap120s,2.3,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap120s.worst,7.0,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap120s.time,658,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap180s,2.0,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap180s.worst,5.0,q3_sensitivity.csv
+sens.rule.tolerance2pct_gap180s.time,690,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap60s,19.6,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap60s.worst,47.0,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap60s.time,263,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap120s,3.2,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap120s.worst,10.6,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap120s.time,630,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap180s,2.3,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap180s.worst,7.5,q3_sensitivity.csv
+sens.rule.tolerance3pct_gap180s.time,683,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap60s,25.1,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap60s.worst,47.0,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap60s.time,190,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap120s,13.3,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap120s.worst,41.0,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap120s.time,398,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap180s,3.6,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap180s.worst,10.6,q3_sensitivity.csv
+sens.rule.tolerance5pct_gap180s.time,638,q3_sensitivity.csv
+sens.direct.60s,37.8,q3_sensitivity.csv
+sens.direct.60s.worst,76.2,q3_sensitivity.csv
+sens.direct.60s.time,60,q3_sensitivity.csv
+sens.free.60s,26.9,q3_sensitivity.csv
+sens.free.60s.worst,60.7,q3_sensitivity.csv
+sens.free.60s.time,60,q3_sensitivity.csv
+sens.fit.60s,26.4,q3_sensitivity.csv
+sens.fit.60s.worst,60.7,q3_sensitivity.csv
+sens.fit.60s.time,60,q3_sensitivity.csv
+sens.direct.90s,36.8,q3_sensitivity.csv
+sens.direct.90s.worst,73.5,q3_sensitivity.csv
+sens.direct.90s.time,90,q3_sensitivity.csv
+sens.free.90s,22.9,q3_sensitivity.csv
+sens.free.90s.worst,54.5,q3_sensitivity.csv
+sens.free.90s.time,90,q3_sensitivity.csv
+sens.fit.90s,22.4,q3_sensitivity.csv
+sens.fit.90s.worst,54.5,q3_sensitivity.csv
+sens.fit.90s.time,90,q3_sensitivity.csv
+sens.direct.120s,35.0,q3_sensitivity.csv
+sens.direct.120s.worst,68.9,q3_sensitivity.csv
+sens.direct.120s.time,120,q3_sensitivity.csv
+sens.free.120s,12.9,q3_sensitivity.csv
+sens.free.120s.worst,34.0,q3_sensitivity.csv
+sens.free.120s.time,120,q3_sensitivity.csv
+sens.fit.120s,12.8,q3_sensitivity.csv
+sens.fit.120s.worst,34.0,q3_sensitivity.csv
+sens.fit.120s.time,120,q3_sensitivity.csv
+sens.direct.180s,26.2,q3_sensitivity.csv
+sens.direct.180s.worst,48.9,q3_sensitivity.csv
+sens.direct.180s.time,180,q3_sensitivity.csv
+sens.free.180s,26.4,q3_sensitivity.csv
+sens.free.180s.worst,79.3,q3_sensitivity.csv
+sens.free.180s.time,180,q3_sensitivity.csv
+sens.fit.180s,26.1,q3_sensitivity.csv
+sens.fit.180s.worst,79.3,q3_sensitivity.csv
+sens.fit.180s.time,180,q3_sensitivity.csv
+sens.direct.240s,23.9,q3_sensitivity.csv
+sens.direct.240s.worst,43.8,q3_sensitivity.csv
+sens.direct.240s.time,240,q3_sensitivity.csv
+sens.free.240s,22.9,q3_sensitivity.csv
+sens.free.240s.worst,66.2,q3_sensitivity.csv
+sens.free.240s.time,240,q3_sensitivity.csv
+sens.fit.240s,22.9,q3_sensitivity.csv
+sens.fit.240s.worst,66.2,q3_sensitivity.csv
+sens.fit.240s.time,240,q3_sensitivity.csv
+sens.direct.300s,21.0,q3_sensitivity.csv
+sens.direct.300s.worst,39.1,q3_sensitivity.csv
+sens.direct.300s.time,300,q3_sensitivity.csv
+sens.free.300s,7.5,q3_sensitivity.csv
+sens.free.300s.worst,26.4,q3_sensitivity.csv
+sens.free.300s.time,300,q3_sensitivity.csv
+sens.fit.300s,7.4,q3_sensitivity.csv
+sens.fit.300s.worst,26.4,q3_sensitivity.csv
+sens.fit.300s.time,300,q3_sensitivity.csv
+sens.direct.360s,18.3,q3_sensitivity.csv
+sens.direct.360s.worst,36.1,q3_sensitivity.csv
+sens.direct.360s.time,360,q3_sensitivity.csv
+sens.free.360s,4.6,q3_sensitivity.csv
+sens.free.360s.worst,13.4,q3_sensitivity.csv
+sens.free.360s.time,360,q3_sensitivity.csv
+sens.fit.360s,4.7,q3_sensitivity.csv
+sens.fit.360s.worst,13.4,q3_sensitivity.csv
+sens.fit.360s.time,360,q3_sensitivity.csv
+sens.direct.420s,15.7,q3_sensitivity.csv
+sens.direct.420s.worst,31.6,q3_sensitivity.csv
+sens.direct.420s.time,420,q3_sensitivity.csv
+sens.free.420s,4.5,q3_sensitivity.csv
+sens.free.420s.worst,10.4,q3_sensitivity.csv
+sens.free.420s.time,420,q3_sensitivity.csv
+sens.fit.420s,4.5,q3_sensitivity.csv
+sens.fit.420s.worst,10.4,q3_sensitivity.csv
+sens.fit.420s.time,420,q3_sensitivity.csv
+sens.direct.480s,12.9,q3_sensitivity.csv
+sens.direct.480s.worst,25.9,q3_sensitivity.csv
+sens.direct.480s.time,480,q3_sensitivity.csv
+sens.free.480s,3.7,q3_sensitivity.csv
+sens.free.480s.worst,10.6,q3_sensitivity.csv
+sens.free.480s.time,480,q3_sensitivity.csv
+sens.fit.480s,3.7,q3_sensitivity.csv
+sens.fit.480s.worst,10.6,q3_sensitivity.csv
+sens.fit.480s.time,480,q3_sensitivity.csv
+sens.direct.600s,8.3,q3_sensitivity.csv
+sens.direct.600s.worst,16.2,q3_sensitivity.csv
+sens.direct.600s.time,600,q3_sensitivity.csv
+sens.free.600s,4.0,q3_sensitivity.csv
+sens.free.600s.worst,12.6,q3_sensitivity.csv
+sens.free.600s.time,600,q3_sensitivity.csv
+sens.fit.600s,4.0,q3_sensitivity.csv
+sens.fit.600s.worst,12.6,q3_sensitivity.csv
+sens.fit.600s.time,600,q3_sensitivity.csv
+sens.direct.720s,5.4,q3_sensitivity.csv
+sens.direct.720s.worst,11.3,q3_sensitivity.csv
+sens.direct.720s.time,720,q3_sensitivity.csv
+sens.free.720s,4.3,q3_sensitivity.csv
+sens.free.720s.worst,12.3,q3_sensitivity.csv
+sens.free.720s.time,720,q3_sensitivity.csv
+sens.fit.720s,4.3,q3_sensitivity.csv
+sens.fit.720s.worst,12.3,q3_sensitivity.csv
+sens.fit.720s.time,720,q3_sensitivity.csv
+sens.direct.900s,2.0,q3_sensitivity.csv
+sens.direct.900s.worst,5.0,q3_sensitivity.csv
+sens.direct.900s.time,900,q3_sensitivity.csv
+sens.free.900s,4.6,q3_sensitivity.csv
+sens.free.900s.worst,12.3,q3_sensitivity.csv
+sens.free.900s.time,900,q3_sensitivity.csv
+sens.fit.900s,4.5,q3_sensitivity.csv
+sens.fit.900s.worst,12.3,q3_sensitivity.csv
+sens.fit.900s.time,900,q3_sensitivity.csv
+sens.free.300s_tauatmost300s,8.4,q3_sensitivity.csv
+sens.free.300s_tauatmost300s.worst,29.7,q3_sensitivity.csv
+sens.free.300s_tauatmost300s.time,300,q3_sensitivity.csv
+sens.fit.300s_tauatmost300s,8.3,q3_sensitivity.csv
+sens.fit.300s_tauatmost300s.worst,29.7,q3_sensitivity.csv
+sens.fit.300s_tauatmost300s.time,300,q3_sensitivity.csv
+sens.free.300s_tauatmost600s,7.5,q3_sensitivity.csv
+sens.free.300s_tauatmost600s.worst,26.4,q3_sensitivity.csv
+sens.free.300s_tauatmost600s.time,300,q3_sensitivity.csv
+sens.fit.300s_tauatmost600s,7.4,q3_sensitivity.csv
+sens.fit.300s_tauatmost600s.worst,26.4,q3_sensitivity.csv
+sens.fit.300s_tauatmost600s.time,300,q3_sensitivity.csv
+sens.free.300s_tauatmost900s,9.9,q3_sensitivity.csv
+sens.free.300s_tauatmost900s.worst,32.4,q3_sensitivity.csv
+sens.free.300s_tauatmost900s.time,300,q3_sensitivity.csv
+sens.fit.300s_tauatmost900s,9.8,q3_sensitivity.csv
+sens.fit.300s_tauatmost900s.worst,32.4,q3_sensitivity.csv
+sens.fit.300s_tauatmost900s.time,300,q3_sensitivity.csv
+sens.free.300s_tauatmost1200s,15.8,q3_sensitivity.csv
+sens.free.300s_tauatmost1200s.worst,55.5,q3_sensitivity.csv
+sens.free.300s_tauatmost1200s.time,300,q3_sensitivity.csv
+sens.fit.300s_tauatmost1200s,15.8,q3_sensitivity.csv
+sens.fit.300s_tauatmost1200s.worst,55.5,q3_sensitivity.csv
+sens.fit.300s_tauatmost1200s.time,300,q3_sensitivity.csv
+real.deadline_moving_average.late,0.2,placement_check.csv
+real.deadline_moving_average.late.each,0.3 and 0.1,placement_check.csv
+real.deadline_moving_average.late.tab,0.3 / 0.1,placement_check.csv
+replay.deadline_moving_average.late,0.1,placement_check.csv
+replay.deadline_moving_average.late.each,0.0 and 0.2,placement_check.csv
+replay.deadline_moving_average.late.tab,0.0 / 0.2,placement_check.csv
+diff.deadline_moving_average.late,0.2,placement_check.csv
+diff.deadline_moving_average.late.each,0.3 and 0.0,placement_check.csv
+diff.deadline_moving_average.late.tab,0.3 / 0.0,placement_check.csv
+real.deadline_moving_average.cloud,19.8,placement_check.csv
+real.deadline_moving_average.cloud.each,19.9 and 19.8,placement_check.csv
+real.deadline_moving_average.cloud.tab,19.9 / 19.8,placement_check.csv
+replay.deadline_moving_average.cloud,27.7,placement_check.csv
+replay.deadline_moving_average.cloud.each,26.3 and 29.1,placement_check.csv
+replay.deadline_moving_average.cloud.tab,26.3 / 29.1,placement_check.csv
+diff.deadline_moving_average.cloud,7.9,placement_check.csv
+diff.deadline_moving_average.cloud.each,6.4 and 9.3,placement_check.csv
+diff.deadline_moving_average.cloud.tab,6.4 / 9.3,placement_check.csv
+real.split_cold.late,84.7,placement_check.csv
+real.split_cold.late.each,86.6 and 82.8,placement_check.csv
+real.split_cold.late.tab,86.6 / 82.8,placement_check.csv
+replay.split_cold.late,88.0,placement_check.csv
+replay.split_cold.late.each,87.7 and 88.4,placement_check.csv
+replay.split_cold.late.tab,87.7 / 88.4,placement_check.csv
+diff.split_cold.late,3.3,placement_check.csv
+diff.split_cold.late.each,1.1 and 5.6,placement_check.csv
+diff.split_cold.late.tab,1.1 / 5.6,placement_check.csv
+real.split_cold.cloud,0.0,placement_check.csv
+real.split_cold.cloud.each,0.0 and 0.0,placement_check.csv
+real.split_cold.cloud.tab,0.0 / 0.0,placement_check.csv
+replay.split_cold.cloud,0.0,placement_check.csv
+replay.split_cold.cloud.each,0.0 and 0.0,placement_check.csv
+replay.split_cold.cloud.tab,0.0 / 0.0,placement_check.csv
+diff.split_cold.cloud,0.0,placement_check.csv
+diff.split_cold.cloud.each,0.0 and 0.0,placement_check.csv
+diff.split_cold.cloud.tab,0.0 / 0.0,placement_check.csv
+real.split_stopping_rule.late,14.5,placement_check.csv
+real.split_stopping_rule.late.each,15.6 and 13.4,placement_check.csv
+real.split_stopping_rule.late.tab,15.6 / 13.4,placement_check.csv
+replay.split_stopping_rule.late,37.1,placement_check.csv
+replay.split_stopping_rule.late.each,35.9 and 38.4,placement_check.csv
+replay.split_stopping_rule.late.tab,35.9 / 38.4,placement_check.csv
+diff.split_stopping_rule.late,22.6,placement_check.csv
+diff.split_stopping_rule.late.each,20.2 and 25.0,placement_check.csv
+diff.split_stopping_rule.late.tab,20.2 / 25.0,placement_check.csv
+real.split_stopping_rule.cloud,22.9,placement_check.csv
+real.split_stopping_rule.cloud.each,22.9 and 22.9,placement_check.csv
+real.split_stopping_rule.cloud.tab,22.9 / 22.9,placement_check.csv
+replay.split_stopping_rule.cloud,22.9,placement_check.csv
+replay.split_stopping_rule.cloud.each,22.9 and 22.9,placement_check.csv
+replay.split_stopping_rule.cloud.tab,22.9 / 22.9,placement_check.csv
+diff.split_stopping_rule.cloud,0.0,placement_check.csv
+diff.split_stopping_rule.cloud.each,0.0 and 0.0,placement_check.csv
+diff.split_stopping_rule.cloud.tab,0.0 / 0.0,placement_check.csv
+n_place,2,placement_check.csv
+worst_cloud.deadline_moving_average,20.0,placement_cloud_time.csv
+worst_cloud.deadline_moving_average.each,20.2 and 19.9,placement_cloud_time.csv
+worst_cloud.deadline_moving_average.tab,20.2 / 19.9,placement_cloud_time.csv
+worst_cloud.split_cold,84.7,placement_cloud_time.csv
+worst_cloud.split_cold.each,86.6 and 82.8,placement_cloud_time.csv
+worst_cloud.split_cold.tab,86.6 / 82.8,placement_cloud_time.csv
+worst_cloud.split_stopping_rule,37.4,placement_cloud_time.csv
+worst_cloud.split_stopping_rule.each,38.5 and 36.3,placement_cloud_time.csv
+worst_cloud.split_stopping_rule.tab,38.5 / 36.3,placement_cloud_time.csv
+demand,78.0,meta.json
+rate.cold,97.5,meta.json
+rate.fit,57.4,meta.json
+rate.stopping_rule,66.9,meta.json
+rate.true,63.1,meta.json
+n_req.each,729 and 733,arrivals.csv
+n_req.tab,729 / 733,arrivals.csv
+p95.deadline_moving_average.each,4.3 and 4.0,placement run
+p95.deadline_moving_average.tab,4.3 / 4.0,placement run
+p95.split_cold.each,--$^{*}$ and --$^{*}$,placement run
+p95.split_cold.tab,--$^{*}$ / --$^{*}$,placement run
+p95.split_stopping_rule.each,7.4 and 7.6,placement run
+p95.split_stopping_rule.tab,7.4 / 7.6,placement run
+edge_rate.deadline_moving_average.each,88.3 and 91.2,placement run
+edge_rate.deadline_moving_average.tab,88.3 / 91.2,placement run
+edge_rate.split_cold.each,74.2 and 78.2,placement run
+edge_rate.split_cold.tab,74.2 / 78.2,placement run
+edge_rate.split_stopping_rule.each,88.3 and 89.0,placement run
+edge_rate.split_stopping_rule.tab,88.3 / 89.0,placement run
+edge_clock.deadline_moving_average.each,1147 and 1190,placement run
+edge_clock.deadline_moving_average.tab,1147 / 1190,placement run
+edge_clock.split_cold.each,941 and 991,placement run
+edge_clock.split_cold.tab,941 / 991,placement run
+edge_clock.split_stopping_rule.each,1160 and 1158,placement run
+edge_clock.split_stopping_rule.tab,1160 / 1158,placement run
+arrivals.loss,23.7--25.6,placement run
+arrivals.share,77--80,placement_cloud_time.csv
+arrivals.slow,87--92,placement run
+sd_max.3050,2.1,runs.csv
+warm_start.diff,0.1,runs.csv
+rule_beats_fit,10 of 12,q3_estimates.csv
+rule_beats_direct,12 of 12,q3_estimates.csv
+energy_limit.q15b,9.6,requests.csv
+long.20.3050,67.3,long_run.csv
+long.40.3050,63.2,long_run.csv
+long.change.3050,6.0,long_run.csv
+long.dir.3050,below,long_run.csv
+long.20.4070,138.4,long_run.csv
+long.40.4070,137.8,long_run.csv
+long.change.4070,0.4,long_run.csv
+long.dir.4070,below,long_run.csv
+long_prompt,1054--1059,requests.csv
+base_prompt,47--55,requests.csv
+long_out,321--512,requests.csv
+base_out,128,requests.csv
+par4_bins,153--257,raw runs
+par4_clock,2528--2565,raw runs
+driver.3050,610.91,devices.csv
+idle.3050,48,devices.csv
+limit.3050,51,devices.csv
+plimit.3050,60,devices.csv
+driver.4070,617.42,devices.csv
+idle.4070,45,devices.csv
+limit.4070,48,devices.csv
+plimit.4070,80,devices.csv
+room,13--14,"room_readings.csv, room_log.csv"
+room_n,2,"room_readings.csv, room_log.csv"
+clk_pred.q15b_q4,75.4,q5_prediction.csv
+clk_err.q15b_q4,2.1,q5_prediction.csv
+clk_mhz.q15b_q4,930,q5_prediction.csv
+clk_pred.q15b_q8,65.2,q5_prediction.csv
+clk_err.q15b_q8,1.3,q5_prediction.csv
+clk_mhz.q15b_q8,817,q5_prediction.csv
+clk_adv.low,3.5,q5_fixed_clocks.csv
+clk_real.low,840,q5_fixed_clocks.csv
+clk_w.low.q4,32.5,q5_fixed_clocks.csv
+clk_w.low.q8,34.2,q5_fixed_clocks.csv
+clk_adv.high,22.2,q5_fixed_clocks.csv
+clk_real.high,1565--1598,q5_fixed_clocks.csv
+clk_w.high.q4,56.8,q5_fixed_clocks.csv
+clk_w.high.q8,57.4,q5_fixed_clocks.csv
+clk_levels,four,q5_fixed_clocks.csv
+mc_p.csqa,0.0002,accuracy_paired.csv
+mc_d.csqa,0.105,accuracy_paired.csv
+mc_ci.csqa,0.052 to 0.158,accuracy_paired.csv
+mc_p.tqa,0.80,accuracy_paired.csv
+mc_d.tqa,$-$0.010,accuracy_paired.csv
+mc_ci.tqa,$-$0.049 to 0.029,accuracy_paired.csv

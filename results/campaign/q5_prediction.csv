@@ -1,0 +1,3 @@
+device,model,main_runs,sustained_clock_mhz,lowest_fixed_mhz,highest_fixed_mhz,range,predicted_tok_s,sustained_tok_s,error_pct,within_5pct
+rtx-3050-laptop-gpu,q15b_q4,3,930.0,840.0,1565.0,inside,75.39,73.82,2.13,yes
+rtx-3050-laptop-gpu,q15b_q8,3,817.0,840.0,1598.0,extended,65.17,66.03,-1.29,yes

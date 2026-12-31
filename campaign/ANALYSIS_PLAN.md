@@ -102,6 +102,16 @@ details explicit:
   progress lines of RTX 3050 runs (speed and temperature every two minutes), the number of requests and the start temperature
   of every run, and the late and cloud shares of the first two placement runs. No setting, margin or method was changed after
   the first new run started.
+- **2026-12-30 23:59, after the analysis of the main runs.** The 40-minute run is also measured on the RTX 3050 (Qwen2.5 1.5B 8-bit),
+  as first planned. Reason: all 12 main runs on the RTX 3050 were still falling at 20 minutes, and the RTX 4070 did not lose
+  speed, so its 40-minute run cannot show what happens after 20 minutes on a hot GPU. Both 40-minute runs are reported.
+- **2026-12-31 12:19, after the first round of placement runs was analysed.** The second round (question 7), which was planned from
+  the start, is measured with unchanged settings and a new arrival sequence. Both rounds are reported, whatever the result.
+- **2026-12-31, added after the first round was seen.** The real placement runs are also scored for other cloud times
+  (`results/campaign/placement_cloud_time.csv`). This needs no new runs, because none of the three policies uses the cloud time
+  to choose. The extreme case counts every cloud request as late.
+- **2026-12-31, not measured.** The desktop RTX 3070 and Qwen2.5 0.5B, for lack of time. No run of either was started, so no result is
+  left out. The paper covers the two laptops.
 
 ## Reporting rules
 

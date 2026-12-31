@@ -206,6 +206,23 @@ def check_replay(data, runs):
     return rows
 
 
+def other_cloud_times(data, runs):
+    """Late share of each real run for cloud times other than the assumed one. No GPU is needed: none of the policies in
+    the real runs uses the cloud time to choose, so another cloud time changes only the latency of the cloud requests."""
+    rows = []
+    for x in runs:
+        if x.part != "placement":
+            continue
+        assert x.meta["policy"].startswith("split_") or x.meta["policy"] == "deadline_moving_average"
+        with open(Path(data) / x.device / "placement" / x.id / "arrivals.csv", newline="", encoding="utf8") as f:
+            q = list(csv.DictReader(f))
+        edge_late = sum(i["on_edge"] == "1" and float(i["latency_s"] or math.inf) > x.meta["deadline_s"] for i in q)
+        cloud = sum(i["on_edge"] == "0" for i in q)
+        rows.append((x.device, x.id, x.meta["policy"], len(q), round(100 * cloud / len(q), 2), round(100 * edge_late / len(q), 2),
+                     round(100 * (edge_late + cloud) / len(q), 2)))
+    return rows
+
+
 def main():
     from campaign_analysis import load, sd, write, r     # needs numpy and scipy; the GPU script does not
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -238,6 +255,11 @@ def main():
                                          "difference_points"), rows)
     for _, run, _, k, real, said, *_ in rows:
         print(f"replay check {run:28} {k:9} real {real:5.1f}  replay {said:5.1f}")
+    rows = other_cloud_times(a.data, runs)
+    write(a.out, "placement_cloud_time.csv", ("device", "run", "policy", "requests", "cloud_pct", "late_pct_cloud_within_deadline",
+                                              "late_pct_all_cloud_late"), rows)
+    for _, run, _, _, cloud, best, worst in rows:
+        print(f"cloud time {run:30} late {best:5.1f} if the cloud meets the deadline, {worst:5.1f} if every cloud request is late")
     print(f"\nFiles written to {a.out}")
 
 

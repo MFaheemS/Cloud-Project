@@ -13,3 +13,4 @@ campaign/models/
 campaign/server.log
 campaign/data_*.zip
 campaign/data/smoke_*
+paper/revised/figures/*.png

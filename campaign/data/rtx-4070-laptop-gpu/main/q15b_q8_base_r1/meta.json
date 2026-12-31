@@ -1,0 +1,41 @@
+{
+ "model_tag": "q15b_q8",
+ "model": "qwen2.5:1.5b-instruct-q8_0",
+ "model_digest": "b19683a34698365318287452c1711a7dd94253eba73c1f834e09a09c2b8d9415",
+ "workload": "base",
+ "workload_settings": {
+  "tokens": 128,
+  "long_prompt": false,
+  "clients": 1,
+  "duty": 1.0
+ },
+ "load_s": 1200,
+ "num_ctx": 2048,
+ "gate": {
+  "start_c": 39,
+  "wait_s": 100,
+  "limit_c": 48
+ },
+ "residency": {
+  "size": 2013652992,
+  "size_vram": 2013652992
+ },
+ "started": "2026-12-30T15:32:09+0500",
+ "machine": {
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "vram_mib": 8188,
+  "driver": "617.42",
+  "vbios": "95.06.31.00.7f",
+  "default_power_limit_w": 80.0,
+  "max_sm_mhz": 3105,
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "ram_gb": 16,
+  "battery": true,
+  "ollama": "0.24.0"
+ },
+ "rep": 1,
+ "order": 2,
+ "load_start_t": 10.002,
+ "valid": true
+}

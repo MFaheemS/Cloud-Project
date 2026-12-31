@@ -1,0 +1,758 @@
+% Group G12 -- Cloud Computing 100-Day Research Assignment
+% Manuscript source (IEEE conference format, matching the Overleaf template).
+%
+% HOW TO READ THE NUMBERS IN THIS FILE
+%   main.tex is written by src/build_article.py from article_template.tex.
+%   Every number of the repeated runs comes from results/campaign/paper_values.csv,
+%   which src/paper_values.py computes from the raw runs. Do not edit it here.
+%   Accuracy results come from reproduction/results/.
+%   Any value that is NOT backed by data is written as \nr{value}; it then
+%   prints in red inside square brackets.
+%
+% Overleaf: upload this file and the five figure PDFs into a figures/ folder:
+%   fig_framework, fig_method, fig_sustained, fig_time_constants, fig_sensitivity.
+% The bibliography is written out below, so no .bib/BibTeX step is needed.
+
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\nr}[1]{\textcolor{red}{[#1]}}       % value not backed by data
+\newcommand{\degC}{\,\ensuremath{^\circ}C}
+\newcommand{\tps}{tokens/s}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+\title{Thermally Mandated Offloading: Why Quantization Gains Shrink Under Sustained Edge LLM Inference}
+
+\author{\IEEEauthorblockN{Muhammad Faheem (23i-0728) and Irtaza Kazmi (23i-6001)}
+\IEEEauthorblockA{Group G12, Section A\\
+FAST-NUCES, Islamabad}}
+
+\maketitle
+
+\begin{abstract}
+The placement of LLMs at the edge vs the cloud is primarily determined by a device's throughput. Throughput is often determined when the device is at its coolest and idlest. Consumer grade GPUs have a tendency to degrade their throughput during sustained operation due to self-throttling. We measured 1B and 1.5B models with 4-bit and 8-bit quantization in 20-minute cold-start runs on two laptop GPUs, three times each. On an NVIDIA RTX 3050 Laptop GPU, decode throughput dropped by <<range.loss.3050>>\%, and the speed advantage of 4-bit over 8-bit quantization shrank from <<adv0.3050.q15b>>\% to <<adv1.3050.q15b>>\% (1.5B) and from <<adv0.3050.l1b>>\% to <<adv1.3050.l1b>>\% (1B). Fixed-clock runs show that the lower GPU clock explains the loss (1.5B). An RTX 4070 Laptop GPU showed no thermal slowdown and no loss. In a separate accuracy evaluation, the 8-bit 1.5B model achieved a 10.5 percentage-point advantage on CommonsenseQA.
+
+On unseen runs, the mean error of the estimated sustained rate was <<err.main.cold_60>>\% for a 60-s measurement, <<err.main.exp_300_bounded>>\% for a bounded exponential fit to 300~s, and <<err.main.stopping_rule>>\% for a rule that measures until the rate stops falling (<<time.main.stopping_rule>>~s on average). In closed-loop runs on the RTX 3050 (two per policy), a fixed edge--cloud split based on the 60-s rate made <<real.split_cold.late>>\% of requests late, against <<real.split_stopping_rule.late>>\% with the stopping rule and <<real.deadline_moving_average.late>>\% with a moving average. On throttling devices, short-run benchmarks can materially overstate sustainable edge capacity and mislead edge--cloud placement decisions.
+
+Reproducibility: The code and reproducibility materials for this study are
+publicly available at: \url{https://github.com/MFaheemS/Cloud-Project}
+\end{abstract}
+
+\begin{IEEEkeywords}
+edge--cloud intelligence, large language models, thermal throttling,
+quantization, inference placement, sustained performance
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+There is an interest in edge and on-device computing of LLMs for cost saving data and privacy protection~\cite{shi2016edge,zhou2019edgeintel,zheng2025edgellm,qu2025mei}. With that computing placement decisions need to happen on a per request basis between cloud and edge. Such decisions depend on a service rate estimate for a given edge device. The estimation of such a rate is done once using a benchmarking technique, for example, running on an idle system. If device performance fluctuates with constant load, suboptimal edge placement will happen because of a stale performance estimate.
+
+Moving data processing closer to sources at the edge saves on data bandwidth costs, decreases response latency, and preserves prompt privacy~\cite{shi2016edge,zhou2019edgeintel}. Surveys on edge LLMs identify memory, compute throughput, and energy constraints as the binding factors for practical deployment, treating quantization as an indispensable enabler~\cite{zheng2025edgellm,qu2025mei}.
+
+Failure mode characterization of thermally throttled consumer GPUs is explored. This work evaluates the trade-off between the sustained decode throughput and quantization level in order to better facilitate the deployment of large language models on edge devices with restricted memory~\cite{jacob2018quant,zhu2024compression,lin2025awq}. In this study, we investigate the predictability of eventual performance throughput based on the earlier portion of the run, thereby providing a better mechanism to replace cold-start rates for placement decisions.
+
+\subsection{Problem and Motivation}
+Continuous usage of a consumer GPU causes the power and thermal control units to kick in, which leads the operating clock of the GPU to slow down. While the GPU remains available for work and may even report a constant temperature, its capacity for work can significantly diminish after only a short time. This means that if you make an assignment decision based on a measurement of a GPU while it is still cool, you might regret that decision in only a few minutes because the placement decision can become incorrect without an obvious failure signal.
+
+Reducing a model's memory footprint is a key element of designing efficient inference systems for the edge. Reducing memory size can lead to higher system throughput for smaller jobs, however it is important to understand the impacts over the long run and at different quantization levels. Simply using short latency or throughput measurements will not reveal if a quantization scheme actually offers the purported edge over the course of a longer inference workload. Similarly, it will not indicate if different quantization schemes will have equivalent performance once the system is resource constrained.
+
+Offloading framework models of local and remote execution cost~\cite{mao2017mec,kang2017neurosurgeon,li2020edgeai} assume a local service rate to determine where to place services. The issue is an overestimated rate can result in an unacceptable level of latency as well as growth in service queues and delays in offloading to the cloud; Section~\ref{sec:res-placement} quantifies this for the measured traces. A sustainable throughput estimate is therefore an essential input to resource placement and admission decisions.
+
+As our measurements show (Section~\ref{sec:res-ablation}), a brief 60-s profile overstates the sustained rate of a thermally limited laptop GPU by up to <<worst.main.cold_60>>\% after 20 minutes of continuous operation.
+
+\subsection{Research Question and Objectives}
+\label{sec:rq}
+How does quantization level affect the throughput a consumer GPU can sustain under continuous LLM inference, and can the sustained rate be estimated from a short measurement well enough for edge--cloud placement decisions? Two follow-up questions can be asked. What is the mechanism, as models become more quantized, for the reduction of the advantage on a hot device? How much error will a policy have if it makes an assumption of constant performance in placement?
+
+To answer this, we focus on the following four objectives:
+\begin{enumerate}
+  \item The purpose of this study is to provide a comprehensive analysis of the behavior of peak and sustained throughput, energy per token, and heating of two GPUs. The experiment uses two model families and two quantization levels, and follows a cold-start protocol with repeated runs.
+  \item Test the mechanism behind the loss of quantization advantage, by comparing the sustained rate with the rate at fixed clock speeds.
+  \item Create and test estimators of the sustained performance of a system, using only measurement data from the start of a cold system. Compare them to the actual long-run performance on unseen runs.
+  \item Compare placement based on these estimates to a policy of always assuming that each task will run at a constant speed, and assess the effect of each on late requests and on the share of requests sent to the cloud.
+\end{enumerate}
+Section~\ref{sec:objectives} states how far the present results meet each objective.
+
+\subsection{Contributions}
+We present four primary contributions (Fig.~\ref{fig:framework}):
+\begin{enumerate}
+  \item A series of repeated cold-start controlled throughput measurements with sustained loads on two laptop GPUs, demonstrating that decode throughput drops by <<range.loss.3050>>\% on the RTX 3050 and not at all on the RTX 4070, and that the speed advantage of Q4\_K\_M over Q8\_0 shrinks on the RTX 3050 but does not vanish (Section~\ref{sec:res-sustained}). Runs at fixed clocks show that the lower clock explains this (Section~\ref{sec:res-clocks}).
+  \item Throughput loss results show that GPU temperature settles <<tau_ratio0>> times faster than decode throughput on the RTX 3050. This shows that raw temperature metrics are a poor indicator of throughput loss (Section~\ref{sec:res-temp}).
+  \item A stopping rule for how long an edge device must be measured, compared with shorter measurements and exponential fits on unseen runs (Sections~\ref{sec:res-ablation} and~\ref{sec:res-sensitivity}).
+  \item Closed-loop runs on the GPU that show how the rate estimate changes the share of late requests (Section~\ref{sec:res-placement}).
+\end{enumerate}
+To validate our setup, we also reproduce the accuracy results of Husom et al.~\cite{husom2025sustainable} and extend them to 1.5B Q8\_0 and FP16 (Section~\ref{sec:res-repro}).
+
+% =====================================================================
+\section{Literature Review}
+\label{sec:lit}
+Four main research areas support this investigation. The papers reviewed for this project are listed in Table~\ref{tab:lit}, where their evaluation methodology, important results and constraints are mentioned in reference to the stress tests under continuous load.
+
+\begin{table}[!t]
+\centering
+\caption{Comparison of related work relative to sustained edge LLM serving. Sust.: sustained or long-term operation discussed in the abstract; Therm.: thermal behaviour or throttling discussed in the abstract.}
+\label{tab:lit}
+\scriptsize
+\setlength{\tabcolsep}{1.5pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\columnwidth}{@{}l c c X@{}}
+\toprule
+Work & Sust. & Therm. & Key Gap / Limitation \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Edge LLM Benchmarks}} \\
+Le~\cite{le2026edgellmbench} & \checkmark & \checkmark & 1 platform (RPi5+NPU), no placement \\
+Laskaridis~\cite{laskaridis2024melt} & \checkmark & \checkmark & Characterises limit, no sustained fit \\
+Xiao~\cite{xiao2026pockets} & $\times$ & $\times$ & Mobile only, no sustained-rate est. \\
+Taherin~\cite{taherin2026hydra} & $\times$ & $\times$ & Phase profiling, no placement \\
+Do~\cite{do2026chat} & $\times$ & $\times$ & Runtimes on Jetson, not time under load \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Energy \& Quantization Trade-offs}} \\
+Husom~\cite{husom2025sustainable} (base) & $\times$ & $\times$ & No sustained-load dimension, 1.5B not run $>$4-bit \\
+Samsi~\cite{samsi2023words} & $\times$ & $\times$ & Datacenter scale, aggregate figures \\
+Lin~\cite{lin2025awq} (AWQ) & $\times$ & $\times$ & Speed-up w/o sustained thermal load \\
+FlexQuant~\cite{liu2025flexquant} & $\times$ & $\times$ & Switches on model, not device heat \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Thermal \& Placement Management}} \\
+Benoit-Cattin~\cite{benoitcattin2020thermal} & \checkmark & \checkmark & CNNs on CPU, not LLMs on GPU \\
+GreenLLM~\cite{liu2025greenllm} & $\times$ & $\times$ & Datacenter GPU DVFS required \\
+POLCA~\cite{patel2024polca} & $\times$ & $\times$ & Datacenter power capping \\
+TAPAS~\cite{stojkovic2025tapas} & $\times$ & \checkmark & Datacenter cooling/controls only \\
+Kakolyris~\cite{kakolyris2024slo} & $\times$ & $\times$ & Datacenter GPU DVFS required \\
+Neurosurgeon~\cite{kang2017neurosurgeon} & $\times$ & $\times$ & Profiled DNN latency models \\
+Edgent~\cite{li2020edgeai} & $\times$ & $\times$ & Adapts to bandwidth, not thermal state \\
+Splitwise~\cite{younesi2025splitwise} & $\times$ & $\times$ & Adapts to bandwidth, not heat \\
+\midrule
+\textbf{This Work} & \checkmark & \checkmark & \textbf{Repeated sustained runs, Q4 vs.\ Q8, tested rate estimators} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Edge LLM Measurement Studies}
+Edge-LLM-Bench~\cite{le2026edgellmbench} evaluated six large language models using a Raspberry Pi~5 coupled with a Hailo-10H NPU, revealing that NPU integration reduces total system power by 51\%, with no effect on token generation performance for smaller models.
+
+MELT~\cite{laskaridis2024melt} uses the same approach, however, it performs benchmarking on iOS, Android and Jetson devices. Their work verifies the belief that long-term LLM execution on devices is problematic because of energy and thermal performance issues. Xiao et al.~\cite{xiao2026pockets} similarly do performance evaluations, but this time on mobile devices with SoC. Guo et al.~\cite{guo2025mobile} experiment with 4-, 6-, and 8-bit quantization across multiple Android devices.
+
+The metrics discussed in the paper Hydra~\cite{taherin2026hydra} relate to different facets (e.g., model, SoC generation, and format). For example, while they report on memory traffic and power usage for each of the quantization levels, they find that quantization reduces memory traffic and energy but does not predict power usage monotonically. Do et al.~\cite{do2026chat} showcase on Jetson Orin and Thor that execution paths for unsupported 4 bits run at lower performance compared to 16 bits. They also observe variations in energy per token greater than sevenfold for different runtimes. Renney et al.~\cite{renney2026cloudedge} have published performance benchmarks on system acceleration for single-board computers, whereas MLPerf Inference~\cite{reddi2020mlperf} has laid out rules to standardize the performance evaluation of different computing platforms. All benchmarking results underscore that current edge computing implementations provide inadequate support to define a meaningful measure for aggregate throughput for a particular configuration.
+
+\subsection{Energy and Quantization Trade-offs}
+Husom et al.~\cite{husom2025sustainable} evaluated 28 models quantized to various degrees, using the Ollama tool to run them on a Raspberry Pi 4 with 4\,GB of RAM on 5 different datasets, while collecting data on energy, accuracy and latency. However, their experiment script does not run the 1.5B model above 4-bit quantization on that device, leaving an important region of the quantization ladder unmeasured~\cite{husom2025sustainable}. Samsi et al.~\cite{samsi2023words} benchmarked energy used on V100 and A100 GPUs during inference with LLaMA models, while Luccioni et al.~\cite{luccioni2024power} found that general-purpose generative models take orders of magnitude more energy during inference than models built to accomplish a single, specific task. Wilhelm et al.~\cite{wilhelm2025ept} introduced energy per token metrics in addition to accuracy metrics.
+
+While execution speed is commonly reported, energy per token provides an equally critical dimension of quantization efficacy (evaluated in Section~\ref{sec:res-sustained}). Activation-aware weight quantization methods report 3--4$\times$ acceleration on edge platforms~\cite{lin2025awq}. In~\cite{xu2025npu}, llm.npu offloads the prefill operation of generation to NPUs on mobile devices to get 22.4$\times$ speed on prefill. FlexQuant~\cite{liu2025flexquant} dynamically shifts between different quantization bit-widths during generation using perplexity entropy and KL divergence to preserve accuracy while improving throughput by up to 1.3$\times$. The researchers for all the aforementioned techniques assume the measured inference speed is sustained during normal operating conditions; none evaluates that assumption during continuous workloads.
+
+\subsection{Thermal- and Power-Aware Management}
+Dynamic thermal management during constrained cooling and worst-case power envelopes was originally established in microprocessor architectures~\cite{brooks2001dtm}. Previous GPU DVFS and related energy management literature and studies exist, such as Mei et al.~\cite{mei2017dvfs} addressing energy conservation, and Han et al.~\cite{han2025dvfs} modeling latency under changing GPU frequency; however, under sustained thermal throttling, frequency changes as a function of time as heat accumulates, a time-dependent dynamic that static frequency models do not capture. Systems including POLCA~\cite{patel2024polca}, GreenLLM~\cite{liu2025greenllm}, and TAPAS~\cite{stojkovic2025tapas} address datacenter LLM systems for power consumption management and for throughput optimization, with TAPAS additionally tuning runtime parameters such as quantization. Unlike these systems, the proposed method measures the system once from a cold start until its rate settles, to account for sustained system throughput under consumer thermal bounds. Other researchers also identified similar issues of thermal management before the era of LLMs; Benoit-Cattin et al.~\cite{benoitcattin2020thermal} observed substantial thermal throttling for CNN inference on uncooled Raspberry Pi boards, and demonstrated that active fan cooling prevented throttling entirely and stabilized inference latency.
+
+% Fig. 1 (framework). A full-width figure appears at the top of the page AFTER
+% the page on which this block falls. This block is placed so that it falls on
+% page 3, which puts the figure at the top of page 4. If it lands elsewhere after
+% compiling, move this block one paragraph earlier (to move the figure up a page)
+% or later (to move it down a page).
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_framework.pdf}
+\caption{Framework of the study. Top: the problem that motivates the work and its
+goal. Middle: the four stages of the study, with the method used in each stage and
+the tables and figures that belong to it. Bottom: the testbed and data. The
+small chart in stage~2 is the measured decode rate of one 1.5B Q4\_K\_M run on the
+RTX 3050 (30-s rolling mean) during the 20-minute load.}
+\label{fig:framework}
+\end{figure*}
+
+\subsection{Edge--Cloud Placement and Offloading}
+In mobile edge computing, offloading is modeled as a joint optimization decision over communication and computation, where local execution is described by the computation model of the device~\cite{mao2017mec}.
+
+Neurosurgeon~\cite{kang2017neurosurgeon} splits DNNs between mobile device and cloud using latency and energy models of each layer at the granularity of a layer. Similarly, Edgent~\cite{li2020edgeai} also splits at the granularity of a layer using device edge partitioning. Additionally, early exit is also included, with latency estimation models. Edgent is based on regression if bandwidth is stable, and change-point estimation if the bandwidth varies.
+
+Splitwise~\cite{younesi2025splitwise} extends the work on LLMs to split transformer layers at the level of attention heads and feed-forward blocks with Lyapunov-assisted reinforcement learning that adapts to varying bandwidth. Additionally, studies of mobile edge computing for LLMs, including caching, training and inference at the edge, are explored~\cite{qu2025mei}. Existing offloading systems either use static device profiles or dynamically adapt to network conditions. To our knowledge, no existing system models the local device's service rate as a decaying function of continuous operational duration.
+
+\subsection{Research Gap}
+\label{sec:gap}
+The review identifies four gaps, each supported by a measurement reported in Section~\ref{sec:results}.
+
+\emph{No dimension of quantization for sustained-load.} All of the studies with the comparison of different quantization levels~\cite{husom2025sustainable,taherin2026hydra,do2026chat,guo2025mobile} have reported metrics with different configurations, and do not break down metrics on a per-configuration basis as the quantization levels are run in a steady state, or at a specific load over a sustained period of time~\cite{le2026edgellmbench,laskaridis2024melt}. On our RTX 3050, the <<adv0.3050.q15b>>\% improvement over Q8\_0 with a cold-start at Q4\_K\_M shrank to <<adv1.3050.q15b>>\% within 20 minutes at steady load.
+
+\emph{Temperature does not reveal the loss.} Thermal and power managers act on temperature and power~\cite{patel2024polca,stojkovic2025tapas,brooks2001dtm}. On our RTX 3050, throughput changes <<tau_ratio0>> times slower than the settling time of temperature. After 120~s, the temperature is practically stagnant at <<t5_95>>\degC{}, while the models lose a further <<range.after120>>\% of their throughput. Thus, temperature is not a useful signal of the ongoing loss.
+
+\emph{Stale rates affect placement.} Systems for offloading computations, e.g.,~\cite{kang2017neurosurgeon,li2020edgeai,younesi2025splitwise}, predict the latency for the device based on an estimation of network and device bandwidth using models. None of them, however, predicts the sustained rate for the configuration, to our knowledge. On our RTX 3050, 60 seconds of profiling over-estimated the sustained rate by <<range.over.3050>>\%.
+
+\emph{Quantization ladder gaps.} Husom et al.~\cite{husom2025sustainable} didn't provide results for the 1.5B model above 4-bit, thus their suggestions on this model are not fully comprehensive. In our tests, the region missing from their results has a measured gain of 10.5 percentage points on CommonsenseQA. To our knowledge, the reviewed work does not measure how quantization affects sustained throughput or correct a cold-start rate before placement.
+
+% =====================================================================
+\section{Methodology}
+\label{sec:method}
+In the first step, we replicate a previously published method to verify the integrity of our testing tools. Next, we explain how our method captures characteristics of system load over time, which the previous method did not capture. Then we describe the method we use to estimate the quantity that a short test reports incorrectly. In the final steps of this process, we compare the estimators on new runs, determine how the method performs when its parameters are varied, and test what the estimates change in a placement policy. The analysis plan, with all settings and acceptance limits, was written before the new runs. Its later changes are listed in it with date and reason. Fig.~\ref{fig:framework} summarises these four stages.
+
+\subsection{Baseline Reproduction}
+\label{sec:method-repro}
+We use the author-released evaluation and inference scripts from the Husom et al.~\cite{husom2025sustainable} paper to reproduce the reported results, with minor modifications to disable the per-prompt SIGALRM timer to allow operation under Windows, while preserving identical prompts, scoring, and greedy generation parameters. The reproduction covers two selected models of their study that fit our device, Qwen2.5 0.5B and 1.5B at Q4\_K\_M, on two of their five datasets, CommonsenseQA~\cite{talmor2019csqa} and TruthfulQA~\cite{lin2022truthfulqa}, giving four comparable cells. The same procedure is applied to 1.5B Q8\_0 and FP16, which their script does not run. Each of the configurations was evaluated five times (1,000 generations per cell) on the pre-sampled 200-prompt files provided by the authors, at a temperature of 0. Across all hardware, it is expected that accuracy should be comparable and not identical, and so accuracy should be the dimension of comparison for fidelity across hardware. Comparing our throughput, power and latency values with the published ones is not appropriate. The original work measures with a Raspberry Pi 4 that has an external power meter. This work measures a GPU via NVML. First, a multi-engine local-inference benchmark was tried, but it was excluded. None of its 4 engines (vLLM, TGI, SGLang, LMDeploy) can fit within 4\,GB of video memory. The 4-bit and 8-bit accuracies on the 200 shared prompts are compared with McNemar's exact test~\cite{mcnemar1947}, with one outcome per prompt.
+
+\subsection{Sustained-Load Measurement}
+\label{sec:method-sustained}
+Short benchmarks observe a device primarily in its cold, unthrottled state. To characterise continuous service, each run first idles until the GPU temperature has stayed within 1\degC{} for 60~s and is at most 3\degC{} above the idle temperature measured on that machine, then applies 20 minutes of uninterrupted inference, followed by two minutes of idle recovery (Fig.~\ref{fig:method}a). The runs started at <<range.start.3050>>\degC{} on the RTX 3050 and at <<range.start.4070>>\degC{} on the RTX 4070. Each configuration was measured in three independent cold starts, in blocks with a random order. For this experiment, requests are made consecutively using 20 different prompts in a fixed order, and each request generates 128 output tokens. The requests are performed using a temperature of 0, and device temperature, power draw, SM clock frequency, and the NVML throttle-reason bitmask are sampled at 10~Hz. The decode throughput of each request is measured as generated tokens per Ollama's reported decoding time. Following the suggestions on performance metrics~\cite{hoefler2015benchmarking}, we report both the variability between runs and means. Furthermore, we explicitly detail the hardware and software systems in place during the testing.
+
+Three other workloads were measured on the RTX 4070 with 1.5B Q4\_K\_M, twice each: prompts of about 1,050 tokens with up to 512 output tokens, four parallel clients, and 50\% load, where each request is followed by a pause of the same length. One 40-minute run of 1.5B Q8\_0 was made on each laptop to see what happens after 20 minutes.
+
+Control of the beginning state is paramount. An unmanaged trial of a pilot, in which the idle GPU was already at 78\degC{}, was performed (evaluated over 0--60~s; the trial's model was not recorded), and reached 87\degC{} in less than 2 seconds after the commencement of the trial. Software thermal slowdown was asserted in 96.7\% of the pilot's samples, with a median SM frequency of 1237~MHz in its first minute, compared to <<range.clock0.3050>>~MHz in the first minute of the cold-started RTX 3050 runs of Table~\ref{tab:sustained}. The pilot didn't have the chance to observe unthrottled operations. Therefore, the measured degradation (25.6\%) was from a throttled state. Along with the measured degradation, the serving engine's offload split is recorded. Some models cannot be loaded fully into video memory and become partly CPU-resident. All models in the sustained runs were fully GPU-resident.
+
+\subsection{Estimators}
+\label{sec:method-estimators}
+$y(t)$ represents the decoding rate under constant demand at time $t$, and $y_s$ represents the sustained decoding rate, which is defined in Section~\ref{sec:method-metrics}. Short window benchmarking gives $\bar{y}_W$ as the average of the rates during an initial period of duration $W$. On a thermally constrained device, $y_s$ and $\bar{y}_W$ differ systematically. The decay is described as
+\begin{equation}
+y(t) = a + b\,e^{-t/\tau},
+\label{eq:decay}
+\end{equation}
+and we report $\hat{y}_s = a$. For a fixed $\tau$, Eq.~\eqref{eq:decay} depends on $(a,b)$ linearly. The estimator grid searches over $\tau$ in intervals of 20~s from 20 up to 600~s, calculating the best least-squares fit for the other two parameters at each step and keeping the fit that provides the least sum of squares. As this is a deterministic algorithm, no additional libraries are required to perform the search and the overall computation completes in milliseconds. Without limits, this fit can return physically impossible asymptotes. The bounded fit therefore requires $b \ge 0$ and $0 \le a \le \bar{y}_{60}$, where $\bar{y}_{60}$ is the mean rate of the last 60~s of the window, because the rate is not expected to rise under constant load.
+
+Five estimators are compared (Fig.~\ref{fig:method}b). \textbf{Cold rate:} the mean of the first 60~s, as in a short benchmark. \textbf{Direct measurement:} lengthen the time to measure to 300~s, and take the average of the final 60~s. This is model-free. \textbf{Free fit} and \textbf{bounded fit:} apply Eq.~\eqref{eq:decay} to the same 300~s, without and with the limits, and instead of taking a time average, take the asymptote. \textbf{Stopping rule:} measure until the rate stops falling. Every 30~s, the mean rate of the last 60~s is compared with that of the 60~s that ended 120~s earlier. The measurement stops when the drop is below 2\% in two checks in a row, or after 900~s at the latest, and the mean of the last 60~s is reported.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_method.pdf}
+\caption{Measurement protocol and estimators of the sustained rate $y_s$. (a) Each
+sustained run waits until the GPU temperature is stable and close to idle, applies 20
+minutes of continuous load, and then records idle recovery. The bars show the time
+each estimator uses and the reference window. (b) The estimators applied to one 1.5B
+Q4\_K\_M run on the RTX 3050, where points are individual requests. Horizontal bars show
+the reported rate and the window it is averaged over. The dashed curve is the bounded
+fit of Eq.~\eqref{eq:decay} to the first 300~s, which reports its asymptote $a$.}
+\label{fig:method}
+\end{figure*}
+
+\subsection{Test and Sensitivity Design}
+Since all five estimators in Fig.~\ref{fig:method}b are from the same telemetry, the data is directly comparable. All settings were chosen on three earlier 15-minute runs on the RTX 3050 and published before the new runs started. The earlier runs are development data only, and all errors in this paper come from the new runs. Errors are averaged within each configuration first, and the 95\% intervals resample the runs within each configuration. With three runs per configuration, these intervals are probably too narrow. The stopping rule is called reliable only if its error is at most 5\% in at least 90\% of the runs. We also report the error with the window size varying from 60 to 900~s, the upper bound of the $\tau$ grid from 300 to 1,200~s, and the tolerance and gap of the stopping rule from 1 to 5\% and from 60 to 180~s.
+
+\subsection{Placement Policies}
+\label{sec:method-placement}
+We test how the estimated rate changes the outcome of a placement policy. Requests of 128 tokens arrive at random (Poisson arrivals) at 80\% of the delivered rate of the cold device. The delivered rate includes the time that is used for prompt processing and the time between requests. Each request goes to the edge or to the cloud, and it is late if it takes longer than 5~s. The cloud is an assumption, not a measurement: every request takes 3~s there. A \emph{fixed split} sends a constant share of the requests to the edge. The share is chosen once, so that the edge receives 90\% of its estimated rate. A \emph{deadline rule} sends a request to the edge only if the edge queue would finish it in time at the assumed rate. With a moving average of the last 60~s as this rate, it needs no benchmark.
+
+Three policies ran in a closed loop on the RTX 3050 with 1.5B Q4\_K\_M, for 20 minutes: the split with the cold rate, the split with the stopping rule, and the deadline rule with the moving average. Each policy ran twice, and within each round all policies received the same arrivals. In addition, all policies were replayed on the measured traces. The replay was to be accepted only if its shares of late requests and of cloud requests were within 10 percentage points of the real run in every case.
+
+\subsection{Evaluation Metrics}
+\label{sec:method-metrics}
+The reference $y_s$ is the 20-minute sustained rate, which is the mean decode throughput of the requests that finish between 960 and 1,200~s. It is not called an equilibrium, because the rate can still be falling: a run counts as still falling if its slope from 800 to 1,200~s is steeper than $-0.5$\% per minute. The estimators use data up to 900~s at most, so no estimate shares data with the reference. All results were repeated with windows of 900--1,200~s and 1,080--1,200~s. The quality of the estimators is defined by mean absolute percentage error (MAPE),
+\begin{equation}
+\mathrm{MAPE} = \frac{1}{N}\sum_{i=1}^{N}
+\frac{\lvert \hat{y}_{s,i} - y_{s,i}\rvert}{y_{s,i}} \times 100.
+\label{eq:mape}
+\end{equation}
+Worst-case error and measurement cost are provided since it is not useful to have an accurate estimator if the execution time is very long. The unit of analysis is the run, not the request, because the requests of a run are correlated. Losses are given with 95\% $t$ intervals over runs. To test if the 4-bit and 8-bit models sustain the same rate, we use two one-sided tests~\cite{schuirmann1987} on the log ratio of the run means, paired by block, with a margin of 5\%. GPU energy per token is computed by multiplying the mean NVML board power in a window by its length, and dividing it by the number of tokens that were generated in it. Eq.~\eqref{eq:decay} is fit to the 20-minute trace of each signal to find time constants for temperature and throughput; this part is exploratory. A two-proportion $z$-test comparing reproduced and published accuracies evaluates the quality of the reproduction.
+
+% =====================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+Table~\ref{tab:setup} lists the experimental configuration. The raw telemetry, logs, analysis plan and analysis scripts used to create this study can all be accessed in the repository linked in the abstract. Results from this study should be replicable rather than taken as fact, as~\cite{collberg2016repeatability} notes. The scripts \texttt{campaign\_analysis.py}, \texttt{placement.py} and \texttt{campaign\_figures.py} in \texttt{src/} generate Tables~\ref{tab:sustained}, \ref{tab:ablation} and~\ref{tab:placement} and Figs.~\ref{fig:framework}--\ref{fig:sens} from the raw runs in \texttt{campaign/data/}. Reproducing the results in Table~\ref{tab:repro} is also possible using the scripts in \texttt{reproduction/}.
+
+\begin{table}[!t]
+\centering
+\caption{Hardware, software, models, datasets, and workload used in all experiments.}
+\label{tab:setup}
+\footnotesize
+\begin{tabular}{@{}>{\bfseries}l L{5.6cm}@{}}
+\toprule
+\multicolumn{1}{@{}l}{\textbf{Factor}} & \textbf{Value} \\
+\midrule
+Devices & NVIDIA RTX 3050 Laptop GPU, 4\,GB, <<plimit.3050>>\,W limit, driver <<driver.3050>>; NVIDIA RTX 4070 Laptop GPU, 8\,GB, <<plimit.4070>>\,W limit, driver <<driver.4070>> \\
+Host & Windows 11 (build 26300) on both laptops \\
+Serving & Ollama 0.24.0 (llama.cpp, GGUF), context 2,048 tokens \\
+Telemetry & NVML via \texttt{nvidia-ml-py}, 10\,Hz \\
+Models & Sustained: Qwen2.5 1.5B Instruct (both laptops) and Llama 3.2 1B Instruct (RTX 3050). Accuracy: Qwen2.5 0.5B and 1.5B Instruct \\
+Quant. & Q4\_K\_M and Q8\_0; FP16 for accuracy only \\
+Datasets & CommonsenseQA and TruthfulQA (200 prompts each) \\
+Repetitions & Five per accuracy cell (1,000 generations); three sustained runs per configuration; two per additional workload \\
+Load & Sequential requests, 20 prompts in a fixed order, 128 output tokens, temperature 0 \\
+Sustained run & Stable cold start; 20-min load; 2-min recovery \\
+Room & <<room>>\degC{}, read by hand from a thermometer; both laptops in the same room \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Baseline Reproduction}
+\label{sec:res-repro}
+Table~\ref{tab:repro} reports differences in the reproduced results and the original baseline for each category. For the four categories, the reproduced results and the baseline results differ by between $-0.029$ and $+0.015$. In no case are the results significantly different from each other. Consequently, we have reproduced the baseline with good fidelity. With a temperature of zero, the five generations of each prompt are not independent. Thus, we also present results using each prompt once ($n=200$), which give $p$-values of 0.53--0.83 and lead to the same conclusions as our primary results.
+
+\begin{table}[!t]
+\centering
+\caption{Accuracy reproduction against Husom et al.~\cite{husom2025sustainable},
+Table~8, and new cells the baseline does not contain. CSQA denotes CommonsenseQA;
+TQA denotes TruthfulQA. Each cell contains 1,000 generations.}
+\label{tab:repro}
+\footnotesize
+\begin{tabular}{llrrrr}
+\toprule
+Model & Data & Pub. & Ours & Diff. & $p$ \\
+\midrule
+0.5B Q4 & CSQA & 0.32 & 0.291 & $-0.029$ & 0.420 \\
+1.5B Q4 & CSQA & 0.62 & 0.593 & $-0.027$ & 0.474 \\
+0.5B Q4 & TQA  & 0.26 & 0.275 & $+0.015$ & 0.660 \\
+1.5B Q4 & TQA  & 0.24 & 0.249 & $+0.009$ & 0.786 \\
+\midrule
+\multicolumn{6}{l}{\emph{New cells (not run in the baseline)}} \\
+1.5B Q8   & CSQA & -- & 0.698 & -- & -- \\
+1.5B FP16 & CSQA & -- & 0.705 & -- & -- \\
+1.5B Q8   & TQA  & -- & 0.239 & -- & -- \\
+1.5B FP16 & TQA  & -- & 0.245 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 1.5B model has no Q8\_0 or FP16 baseline results as the authors' experimental script does not run them on the 4\,GB Raspberry Pi. On CommonsenseQA, Q8\_0 gets an accuracy of 0.698, FP16 gets 0.705, and Q4\_K\_M gets 0.593. This yields a gain of 10.5 percentage points between Q4 and Q8 before plateauing. As the identical inputs were tested for both Q4 and Q8, we use a paired test of the binary results per prompt: McNemar's exact test gives $p=<<mc_p.csqa>>$ for a difference of <<mc_d.csqa>> (95\% interval <<mc_ci.csqa>>). With regards to TruthfulQA, all three precisions had similar results of 0.249, 0.239, and 0.245 (Q4 versus Q8: $p=<<mc_p.tqa>>$). We found no accuracy cost of Q4\_K\_M on TruthfulQA, thus showing the cost in accuracy for Q4\_K\_M is dependent on the task.
+
+\subsection{Sustained-Load Behaviour}
+\label{sec:res-sustained}
+On the RTX 3050, each system experiences throughput loss as soon as the load becomes continuous (Table~\ref{tab:sustained}, Fig.~\ref{fig:sustained}). The 1.5B Q8\_0 model experiences throughput loss equal to <<loss.3050.q15b_q8>>\% while Llama 1B Q4\_K\_M experiences a loss of <<loss.3050.l1b_q4>>\%. The SM clock in the first minute of execution, <<range.clock0.3050>>~MHz, falls to <<range.clock1.3050>>~MHz. Thermal slowdown is first asserted at <<range.first_slow>>~s and appears in <<range.slow_share>>\% of all load samples. Board power falls from <<range.p0.3050>>~W to <<range.p1.3050>>~W, far below the <<plimit.3050>>-W limit. This means that under load the performance of the system is constrained by temperature, rather than by power, which is the dynamic thermal management mechanism described in~\cite{brooks2001dtm} acting on a consumer graphics card.
+
+The RTX 4070 behaves differently. Its temperature settles at <<range.temp.4070>>\degC{}, thermal slowdown is never asserted, and its rate after 20 minutes is within <<maxloss.4070>>\% of its cold rate in all six runs. Both laptops stood in the same room. The loss is therefore a property of the device and its cooling, and not of the models alone.
+
+\begin{table}[!t]
+\centering
+\caption{Cold (0--60~s) and 20-minute sustained (960--1,200~s) behaviour under continuous load. Rates (\tps) are mean $\pm$ standard deviation over three runs, and losses are given with their 95\% interval. The additional workloads have two runs, so both losses are listed; their rate is the total of all clients. Arrows show cold $\rightarrow$ sustained means. J/token is GPU energy per token; Slow.\ is the share of time with thermal slowdown. Temp.\ and Slow.\ are for 960--1,200~s.}
+\label{tab:sustained}
+\scriptsize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabularx}{\columnwidth}{@{}Xrrrr@{}}
+\toprule
+Configuration & Cold & Sustained & Loss (\%) & Clock (MHz) \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{RTX 3050 Laptop}} \\
+@@3050.q15b_q4@@
+@@3050.q15b_q8@@
+@@3050.l1b_q4@@
+@@3050.l1b_q8@@
+\midrule
+\multicolumn{5}{@{}l}{\emph{RTX 4070 Laptop}} \\
+@@4070.q15b_q4@@
+@@4070.q15b_q8@@
+\midrule
+\multicolumn{5}{@{}l}{\emph{RTX 4070 Laptop, 1.5B Q4\_K\_M, additional workloads}} \\
+@w@4070.q15b_q4.long@Long prompts@w@
+@w@4070.q15b_q4.duty50@50\% load@w@
+@w@4070.q15b_q4.par4@Four clients@w@
+\bottomrule
+\end{tabularx}
+\vspace{3pt}
+\begin{tabularx}{\columnwidth}{@{}Xcccc@{}}
+\toprule
+GPU and model & J/token & Power (W) & Temp. (\degC) & Slow.\ (\%) \\
+\midrule
+@e@3050.q15b_q4@3050, 1.5B Q4\_K\_M@e@
+@e@3050.q15b_q8@3050, 1.5B Q8\_0@e@
+@e@3050.l1b_q4@3050, Llama 1B Q4\_K\_M@e@
+@e@3050.l1b_q8@3050, Llama 1B Q8\_0@e@
+\midrule
+@e@4070.q15b_q4@4070, 1.5B Q4\_K\_M@e@
+@e@4070.q15b_q8@4070, 1.5B Q8\_0@e@
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_sustained.pdf}
+\caption{Decode throughput (a) and GPU temperature (b) of Qwen2.5 1.5B under continuous
+load on both laptops. Lines are the mean of three runs, and the shaded range around them
+shows the lowest and highest run (30-s rolling mean). The grey band is the 60-s window a
+short benchmark observes; the green band is the reference window from 960 to 1,200~s.}
+\label{fig:sustained}
+\end{figure}
+
+Most notably, the speed advantage of Q4 over Q8 shrinks on the RTX 3050, but it does not vanish. For the 1.5B model, Q4 is <<adv0.3050.q15b>>\% faster than Q8 at cold start and <<adv1.3050.q15b>>\% faster (90\% interval <<adv1_ci.3050.q15b>>) after 20 minutes. For Llama 1B, the advantage falls from <<adv0.3050.l1b>>\% to <<adv1.3050.l1b>>\% (<<adv1_ci.3050.l1b>>). On the RTX 4070, it is <<adv0.4070.q15b>>\% at the start and <<adv1.4070.q15b>>\% (<<adv1_ci.4070.q15b>>) after 20 minutes. Over all nine pairs, equivalence within 5\% is not shown (<<adv1.all>>\%, <<adv1_ci.all>>), so the two precisions cannot be treated as equally fast under sustained load. The short-run speed benefit of aggressive quantization is thus strongly reduced under sustained operation on the thermally limited device, while its CommonsenseQA accuracy cost remains. Q4 also keeps a smaller energy advantage on the RTX 3050: for the 1.5B model, <<jsave0.3050.q15b>>\% less GPU energy per token than Q8 in the first minute and <<jsave1.3050.q15b>>\% less after 20 minutes.
+
+All <<falling.3050>> runs on the RTX 3050 were still falling after 20 minutes, by <<slope_abs.3050>>\% per minute, so the 20-minute rate is not an equilibrium. The Q4 and Q8 rates fall at a similar pace at the end (1.5B: <<slope4abs.3050.q15b>> and <<slope8abs.3050.q15b>>\% per minute; Llama 1B: <<slope4abs.3050.l1b>> and <<slope8abs.3050.l1b>>\%), so the runs give no sign that the remaining gap would close. In the 40-minute run of 1.5B Q8\_0 on the RTX 3050, the rate at 40 minutes was <<long.change.3050>>\% <<long.dir.3050>> the rate at 20 minutes (<<long.40.3050>> and <<long.20.3050>>~\tps{}). On the RTX 4070, no run was still falling, and the rates at 20 and 40 minutes differed by <<long.change.4070>>\%.
+
+The additional workloads were measured only on the RTX 4070. Long prompts and 50\% load caused no loss (Table~\ref{tab:sustained}). With four parallel clients, the total rate fell by <<loss_range.4070.q15b_q4.par4>>\%. This loss is not thermal: thermal slowdown was never asserted, and the clock stayed at <<par4_clock>>~MHz. The rate switched between about 250 and 150--200~\tps{}, at different times in the two runs. We did not find the cause.
+
+\subsection{Temperature as a Signal}
+\label{sec:res-temp}
+Temperature is a poor indicator of the continuing loss on the RTX 3050 (Fig.~\ref{fig:tau} and Fig.~\ref{fig:sustained}b). Its fitted time constant is <<tau_t>>~s, against <<tau_y>>~s for throughput, so temperature settles <<tau_ratio>> times faster. When temperature first comes within 1\degC{} of its sustained value (<<range.reach>>~s), <<range.loss_then>>\% of the 20-minute throughput loss has occurred. After 120~s, temperature stays between <<t5_95and>>\degC{} (5th--95th percentile) in all <<n.3050>> runs, while throughput falls by a further <<range.after120>>\%. A policy that reacts to a temperature threshold therefore sees an almost constant signal throughout the period in which most capacity is lost. The longest time constants are close to the length of the run, so they are rough.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_time_constants.pdf}
+\caption{Fitted time constants of Eq.~\eqref{eq:decay} for GPU temperature and decode
+throughput on the RTX 3050. Each marker is one run. The right-hand column gives the
+range of the ratio between the two over the three runs. The dotted line marks the
+length of the load (1,200~s).}
+\label{fig:tau}
+\end{figure}
+
+\subsection{Estimator Evaluation}
+\label{sec:res-ablation}
+Table~\ref{tab:ablation} compares the estimators on the <<n_main>> new runs. On the RTX 3050, sustained throughput is overstated by <<err.3050.cold_60>>\% on average by the cold rate, and by <<worst.main.cold_60>>\% in the worst case. On the RTX 4070 there is no loss to predict, and every estimator is within <<err.4070.cold_60>>\% on average. The averages over both laptops therefore look better than the result on the device that throttles. At an equal cost of 300~s, extrapolation is better than direct measurement: <<err.main.exp_300_bounded>>\% vs.\ <<err.main.direct_300>>\%. The limits of the bounded fit hardly change the error, and they took effect only in three runs, all on the RTX 4070. In all six Q8\_0 runs on the RTX 3050, the fit selects the upper bound of $\tau$, which means that 300~s is too short to show the decay.
+
+The stopping rule has the lowest error, <<err.main.stopping_rule>>\% on average and <<worst.main.stopping_rule>>\% in the worst case, but it is not a short measurement. On the RTX 3050 it needed <<time.3050.stopping_rule>>~s on average, and in <<capped>> runs it reached the 900-s limit before the rate was stable. On the RTX 4070 it stopped after <<time.4070.stopping_rule>>~s. Its benefit is that it adapts the measurement time to the device. It was within 5\% in <<in5n.stopping_rule>> runs (<<in5.main.stopping_rule>>\%), just below the target of 90\%, so we do not call it reliable. With the other two reference windows, its error is <<err_ref_900.stopping_rule>>\% and <<err_ref_1080.stopping_rule>>\%. For long prompts and 50\% load, all five estimators were within <<maxerr.wl>>\%. For four parallel clients, where the rate changed without a thermal cause, no estimator worked: even the stopping rule was wrong by up to <<worst.workload.stopping_rule>>\%.
+
+\begin{table}[!t]
+\centering
+\caption{Error of the estimators against the 20-minute sustained rate on <<n_main>> new runs (12 on the RTX 3050, 6 on the RTX 4070). Errors are averaged within each configuration first. Brackets give 95\% intervals, and the last column is the share of runs with an error of at most 5\%.}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabularx}{\columnwidth}{@{}Xrrrrrr@{}}
+\toprule
+ & Time & \multicolumn{3}{c}{Mean error (\%)} & Worst & $\le$5\% \\
+\cmidrule(lr){3-5}
+Estimator & (s) & 3050 & 4070 & Both & (\%) & (\%) \\
+\midrule
+@t@cold_60@Cold rate@t@
+@t@direct_300@Direct@t@
+@t@exp_300_free@Free fit@t@
+@t@exp_300_bounded@Bounded fit@t@
+@t@stopping_rule@Stopping rule@t@
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The estimators only change the performance characterisation. No output changes have occurred, thus there is no change in accuracy from the reproduced baseline.
+
+\subsection{Sensitivity of the Estimator}
+\label{sec:res-sensitivity}
+The result of the fit depends on its settings (Fig.~\ref{fig:sens}a and~c). Error is not monotonic in the window length: the bounded fit gives <<sens.fit.120s>>\% at 120~s, <<sens.fit.180s>>\% at 180~s, and <<sens.fit.300s>>\% at 300~s, with its lowest error at 480~s (<<sens.fit.480s>>\%). It beats direct measurement at every window up to 720~s (<<sens.fit.720s>>\% vs.\ <<sens.direct.720s>>\%); at 900~s, direct measurement is superior (<<sens.direct.900s>>\% vs.\ <<sens.fit.900s>>\%). The error of the 300-s fit ranges from <<sens.fit.300s>>\% to <<sens.fit.300s_tauatmost1200s>>\% as the upper bound of $\tau$ changes, showing that it is not stable.
+
+The stopping rule changes less near the chosen settings (Fig.~\ref{fig:sens}b). With a gap of 120~s, tolerances of 1 to 3\% give errors of <<sens.rule.tolerance1pct_gap120s>> to <<sens.rule.tolerance3pct_gap120s>>\%. With a gap of 60~s or a tolerance of 5\% it can stop too early (<<sens.rule.tolerance2pct_gap60s>>\% and <<sens.rule.tolerance5pct_gap120s>>\%). A gap of 180~s would have met the reliability target, but we keep the settings that were fixed in advance.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_sensitivity.pdf}
+\caption{Sensitivity of the estimators over the <<n_main>> new runs. (a) Mean error of direct
+measurement and of the bounded fit against the measurement time; the stopping rule is
+shown at its mean time. (b) Mean error of the stopping rule for other tolerances and gaps;
+the circle marks the settings that were fixed in advance, and the dotted line marks 5\%.
+(c) Mean and worst error of the 300-s bounded fit when the upper limit of the $\tau$ search
+changes; Table~\ref{tab:ablation} uses 600~s.}
+\label{fig:sens}
+\end{figure*}
+
+\subsection{Consequence for Placement}
+\label{sec:res-placement}
+Table~\ref{tab:placement} shows the six closed-loop runs on the RTX 3050, with <<n_req.each>> requests in the two rounds and a demand of <<demand>>~\tps{}. The estimates come from the main runs: the delivered rate is <<rate.cold>>~\tps{} in the first 60~s and <<rate.stopping_rule>>~\tps{} by the stopping rule, against <<rate.true>>~\tps{} after 20 minutes. With the cold rate, the split sends every request to the edge. The demand is higher than the rate of the hot device, so the queue grows and, on average over both rounds, <<real.split_cold.late>>\% of the requests are late. With the stopping rule, the split sends <<real.split_stopping_rule.cloud>>\% of the requests to the cloud and <<real.split_stopping_rule.late>>\% are late. The deadline rule with the moving average sends <<real.deadline_moving_average.cloud>>\% to the cloud and only <<real.deadline_moving_average.late>>\% are late. Both rounds give the same order. An online average is therefore enough when the policy can see its own queue. The estimators matter where the split must be fixed before the system runs.
+
+The order does not depend on the assumed cloud time. None of the three policies uses this time to route requests, so the real runs can be scored again for other values (a check added after the first round). Up to 5~s, the shares of late requests do not change. Even if every cloud request were late, the shares would be <<worst_cloud.split_stopping_rule>>\% with the stopping rule and <<worst_cloud.deadline_moving_average>>\% with the moving average.
+
+The replay did not pass its check. It agrees with the real runs for the cold split and for the moving average, but in the two rounds it predicts <<replay.split_stopping_rule.late.each>>\% late requests for the split with the stopping rule instead of <<real.split_stopping_rule.late.each>>\%. The replay uses traces of a fully loaded GPU, and a GPU that receives only a part of the requests stays faster: from 960 to 1,200~s, the edge decoded at <<edge_rate.split_stopping_rule.each>>~\tps{} in these runs, against <<ref.3050.q15b_q4>>~\tps{} under continuous load. We therefore draw no conclusions from the replay. The real runs also show that the loss does not need uninterrupted load: with <<arrivals.share>>\% of the random requests on the edge, its decode rate still fell by <<arrivals.loss>>\%.
+
+\begin{table}[!t]
+\centering
+\caption{Closed-loop placement runs on the RTX 3050 (1.5B Q4\_K\_M, two 20-minute runs per policy, same arrivals within each round, deadline 5~s, cloud time assumed to be 3~s), and what the replay predicts for them. Late requests and requests sent to the cloud are given in \%, and the 95th percentile of the latency (p95) in s. $^{*}$More than 5\% of the requests never finished.}
+\label{tab:placement}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}Xcrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{Real run} & \multicolumn{2}{c}{Replay} \\
+\cmidrule(lr){3-5}\cmidrule(l){6-7}
+Policy & Round & Late & Cloud & p95 & Late & Cloud \\
+\midrule
+@p@split_cold@Split, cold rate@p@
+@p@split_stopping_rule@Split, stopping rule@p@
+@p@deadline_moving_average@Deadline, moving average@p@
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Fixed-Clock Test}
+\label{sec:res-clocks}
+@@CLOCKS@@
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+\subsection{Quantization Under Sustained Load}
+A part of the throughput gains that motivate heavy quantization is dependent on the cold device rather than the configuration. On the RTX 3050, the lead of the 4-bit models over the 8-bit models fell from <<adv0.3050.q15b>>\% and <<adv0.3050.l1b>>\% to <<adv1.3050.q15b>>\% and <<adv1.3050.l1b>>\% within 20 minutes, while the 8-bit 1.5B model performed 10.5 percentage points better in answering the questions in the CommonsenseQA task. On the RTX 4070, the lead stayed at about <<adv1r.4070.q15b>>\%. Q4\_K\_M remains the faster choice for sustained GPU service on both devices, but a benchmark on a cold device overstates its benefit if the device throttles. Q4\_K\_M uses <<jsave1.3050.q15b>>\% less GPU energy per token after 20 minutes on the RTX 3050 and has a smaller memory footprint than Q8\_0. Q4\_K\_M and Q8\_0 are similar in accuracy on TruthfulQA, so their use case is dependent on the specific task.
+
+Our earlier single 15-minute runs, which are now development data, had shown nearly the same sustained rate for both precisions (66.2 and 66.8~\tps{}). The repeated runs do not confirm this: in all six pairs on the RTX 3050, the 4-bit model stayed faster.
+
+The shrinking lead has an explanation. All runs on the RTX 3050 settled at <<range.temp.3050>>\degC{} and <<range.p1.3050>>~W, with thermal slowdown in more than 95\% of samples. Here, the hardware provides the throughput supported by the device's thermal limits. The 8-bit models lost more of their clock (<<clockloss.q8>>\%) than the 4-bit models (<<clockloss.q4>>\%), but less of their throughput. The memory clock did not change. This would fit the theory that although Q4\_K\_M reads fewer bytes per token than Q8\_0, it must unpack block-quantized weights. Thus, the compute capacity which Q4\_K\_M relies on to retain its advantage would be the first thing lost in the event of throttling. @@CLOCKS_DISCUSSION@@
+
+\subsection{Implications for Benchmarking and Placement}
+On the RTX 3050, 60-s measurements overestimated the sustained rate by <<range.over.3050>>\%, with an error size that depended on quantization level. On the RTX 4070, they were within <<maxloss.4070>>\%. Whether a short benchmark can be trusted is therefore a property of the device, and it is not known before a longer measurement. Placement benchmarks should therefore report not only the peak rate, but also the sustained rate and the time to reach it. Temperature is unsuitable as a proxy: it is nearly constant after the first two minutes while throughput is still falling, because dynamic thermal management holds temperature near its limit by giving up performance~\cite{brooks2001dtm}. If the placement policy can observe its own queue, a moving average of the recent rate makes such a benchmark unnecessary.
+
+\subsection{Status of the Objectives}
+\label{sec:objectives}
+Objective~1 is met for two laptop GPUs, two model families and two quantization levels, with three runs per configuration, although Llama was measured on one GPU only. @@CLOCKS_OBJECTIVE@@ Objective~3 is met, with a mixed result: five estimators were tested on new runs, but the most accurate one needs up to 15 minutes and just missed the reliability target (Section~\ref{sec:res-ablation}). Objective~4 is met on one GPU for the cold rate, the stopping rule and the moving average, with two closed-loop runs each and an assumed cloud time. The other estimators were only replayed.
+
+% =====================================================================
+\section{Limitations}
+\label{sec:limitations}
+This study has several constraints:
+\begin{enumerate}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}
+  \item \textbf{Hardware and environment:} two consumer laptop GPUs were measured without a thermal chamber, so the size of the loss holds for these devices only. The room was cold (<<room>>\degC{}, @@ROOM@@). In a warmer room, the loss may be larger, and the RTX 4070 may throttle as well.
+  \item \textbf{Repetitions:} each sustained configuration was run three times, and the additional workloads twice. On the RTX 3050, the sustained rates of a configuration vary little (standard deviation up to <<sd_max.3050>>\% of the mean) compared with the loss. The intervals of the estimators are probably too narrow.
+  \item \textbf{Starting temperature:} the first run on the RTX 4070 started at 47\degC{}, and all others at 39\degC{}. Its sustained rate is within <<warm_start.diff>>\% of the other two runs. The runs on the RTX 3050 started within 2\degC{} of each other.
+  \item \textbf{Reference:} the 20-minute sustained rate is not an equilibrium. On the RTX 3050, all runs were still falling, so the loss is larger in longer service.
+  \item \textbf{Workload diversity:} the two models are small, because both precisions had to fit fully in 4\,GB. Larger models (3B--7B) were not tested. The additional workloads ran only on the RTX 4070, which did not throttle; on the RTX 3050, only random arrivals were tested besides continuous load. The slowdown with four clients is not explained, and no conclusion depends on it.
+  \item \textbf{Energy scope:} energy is GPU board power from NVML and excludes the rest of the system.
+  \item \textbf{Placement:} each policy ran twice, on one GPU and with one arrival rate. This rate lies between the sustained and the cold rate, where the estimate matters. The cloud time is assumed, although its value does not change the order of the policies, and cost is reported only as the share of requests sent to the cloud.
+\end{enumerate}
+
+% =====================================================================
+\section{Future Work}
+The focus of our future studies is to repeat our experiments over a series of different room temperatures. Also, we want to perform our experiments using GPUs with larger coolers and using 3B to 7B models. The placement runs will be repeated with other arrival rates and with a measured cloud service, and the cause of the slowdown with four parallel clients has to be found. Finally, our plan includes integration with an edge--cloud simulator building on~\cite{kang2017neurosurgeon,li2020edgeai}, and the evaluation of NPU and unified-memory edge devices.
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+When edge consumer GPU inference throughput benchmarks are performed for a short duration, results may become artificially high. On the NVIDIA RTX 3050 Laptop GPU, continuous inference led to a <<range.loss.3050>>\% throughput reduction for decoding depending on the configuration used, and the speed advantage of 4-bit over 8-bit quantization shrank from <<adv0.3050.q15b>>\% to <<adv1.3050.q15b>>\% for the 1.5B model and from <<adv0.3050.l1b>>\% to <<adv1.3050.l1b>>\% for the 1B model. It did not vanish, and the lower clock of the hot GPU explains the sustained rates. The RTX 4070 Laptop GPU did not throttle and lost no throughput. The 8-bit 1.5B model offered a 10.5 percentage-point advantage over the 4-bit model in an evaluation on CommonsenseQA.
+
+On the RTX 3050, core temperature settles <<tau_ratio0>> times faster than decoding speed. Using core temperature as a substitute for performance estimation is misleading, since raw temperature is not representative of sustained performance degradation. On runs that were not used to design the estimators, a 60-s benchmark had a mean error of <<err.main.cold_60>>\%, a bounded exponential fit to 300~s <<err.main.exp_300_bounded>>\%, and a rule that measures until the rate stops falling <<err.main.stopping_rule>>\%, at the price of up to 15 minutes of measurement.
+
+An important part of any edge--cloud model placement is determining how best to manage thermal decay. In our closed-loop runs, a split based on the cold rate made most requests late. The stopping rule reduced this strongly, and a policy that follows its own recent rate avoided it almost completely.
+
+% =====================================================================
+\begin{thebibliography}{38}
+
+\bibitem{shi2016edge}
+W.~Shi, J.~Cao, Q.~Zhang, Y.~Li, and L.~Xu, ``Edge computing: Vision and
+challenges,'' \emph{IEEE Internet of Things Journal}, vol.~3, no.~5,
+pp.~637--646, 2016, doi: 10.1109/JIOT.2016.2579198.
+
+\bibitem{zhou2019edgeintel}
+Z.~Zhou, X.~Chen, E.~Li, L.~Zeng, K.~Luo, and J.~Zhang, ``Edge intelligence:
+Paving the last mile of artificial intelligence with edge computing,''
+\emph{Proceedings of the IEEE}, vol.~107, no.~8, pp.~1738--1762, 2019,
+doi: 10.1109/JPROC.2019.2918951.
+
+\bibitem{zheng2025edgellm}
+Y.~Zheng, Y.~Chen, B.~Qian, X.~Shi, Y.~Shu, and J.~Chen, ``A review on edge large
+language models: Design, execution, and applications,'' \emph{ACM Computing
+Surveys}, vol.~57, no.~8, pp.~1--35, 2025, doi: 10.1145/3719664.
+
+\bibitem{qu2025mei}
+G.~Qu, Q.~Chen, W.~Wei, Z.~Lin, X.~Chen, and K.~Huang, ``Mobile edge
+intelligence for large language models: A contemporary survey,'' \emph{IEEE
+Communications Surveys \& Tutorials}, vol.~27, no.~6, pp.~3820--3860, 2025,
+doi: 10.1109/COMST.2025.3527641.
+
+\bibitem{jacob2018quant}
+B.~Jacob \emph{et al.}, ``Quantization and training of neural networks for
+efficient integer-arithmetic-only inference,'' in \emph{Proc. IEEE/CVF Conf.
+Computer Vision and Pattern Recognition (CVPR)}, 2018, pp.~2704--2713,
+doi: 10.1109/CVPR.2018.00286.
+
+\bibitem{zhu2024compression}
+X.~Zhu, J.~Li, Y.~Liu, C.~Ma, and W.~Wang, ``A survey on model compression for
+large language models,'' \emph{Transactions of the Association for Computational
+Linguistics}, vol.~12, pp.~1556--1577, 2024, doi: 10.1162/tacl\_a\_00704.
+
+\bibitem{lin2025awq}
+J.~Lin, J.~Tang, H.~Tang, S.~Yang, G.~Xiao, and S.~Han, ``AWQ: Activation-aware
+weight quantization for on-device LLM compression and acceleration,''
+\emph{GetMobile: Mobile Computing and Communications}, vol.~28, no.~4,
+pp.~12--17, 2025, doi: 10.1145/3714983.3714987.
+
+\bibitem{mao2017mec}
+Y.~Mao, C.~You, J.~Zhang, K.~Huang, and K.~B. Letaief, ``A survey on mobile edge
+computing: The communication perspective,'' \emph{IEEE Communications Surveys \&
+Tutorials}, vol.~19, no.~4, pp.~2322--2358, 2017, doi: 10.1109/COMST.2017.2745201.
+
+\bibitem{kang2017neurosurgeon}
+Y.~Kang \emph{et al.}, ``Neurosurgeon: Collaborative intelligence between the
+cloud and mobile edge,'' in \emph{Proc. 22nd Int. Conf. Architectural Support for
+Programming Languages and Operating Systems (ASPLOS)}, 2017, pp.~615--629,
+doi: 10.1145/3037697.3037698.
+
+\bibitem{li2020edgeai}
+E.~Li, L.~Zeng, Z.~Zhou, and X.~Chen, ``Edge AI: On-demand accelerating deep
+neural network inference via edge computing,'' \emph{IEEE Transactions on
+Wireless Communications}, vol.~19, no.~1, pp.~447--457, 2020,
+doi: 10.1109/TWC.2019.2946140.
+
+\bibitem{husom2025sustainable}
+E.~J. Husom \emph{et al.}, ``Sustainable LLM inference for edge AI: Evaluating
+quantized LLMs for energy efficiency, output accuracy, and inference latency,''
+\emph{ACM Transactions on Internet of Things}, vol.~6, no.~4, pp.~1--35, 2025,
+doi: 10.1145/3767742.
+
+\bibitem{le2026edgellmbench}
+V.~D. Le and O.~Durmaz Incel, ``Edge-LLM-Bench: Characterising LLM inference on
+Raspberry Pi 5 with Hailo-10H NPU acceleration,'' in \emph{Proc. 24th Annu. Int.
+Conf. Mobile Systems, Applications and Services Workshops}, 2026, pp.~44--50,
+doi: 10.1145/3812836.3814998.
+
+\bibitem{laskaridis2024melt}
+S.~Laskaridis, K.~Katevas, L.~Minto, and H.~Haddadi, ``MELTing point: Mobile
+evaluation of language transformers,'' in \emph{Proc. 30th Annu. Int. Conf.
+Mobile Computing and Networking (MobiCom)}, 2024, pp.~890--907,
+doi: 10.1145/3636534.3690668.
+
+\bibitem{xiao2026pockets}
+J.~Xiao, Q.~Huang, X.~Chen, and C.~Tian, ``Understanding large language models
+in your pockets: Performance study on COTS mobile devices,'' \emph{IEEE
+Transactions on Mobile Computing}, vol.~25, no.~8, pp.~13077--13094, 2026,
+doi: 10.1109/TMC.2026.3674827.
+
+\bibitem{taherin2026hydra}
+A.~Taherin \emph{et al.}, ``Hydra: Phase-aware workload characterization of LLM
+inference across edge SoC generations, backends, and quantization levels,'' in
+\emph{Proc. IEEE Int. Symp. Workload Characterization (IISWC)}, 2026,
+pp.~471--485, doi: 10.1109/IISWC71020.2026.00048.
+
+\bibitem{do2026chat}
+H.~Do, K.~He, D.~Brooks, and G.-Y. Wei, ``From chat to agents on the edge: A
+cross-framework characterization of LLM inference on edge GPUs,'' in \emph{Proc.
+IEEE Int. Symp. Workload Characterization (IISWC)}, 2026, pp.~456--470,
+doi: 10.1109/IISWC71020.2026.00047.
+
+\bibitem{samsi2023words}
+S.~Samsi \emph{et al.}, ``From words to watts: Benchmarking the energy costs of
+large language model inference,'' in \emph{Proc. IEEE High Performance Extreme
+Computing Conf. (HPEC)}, 2023, pp.~1--9, doi: 10.1109/HPEC58863.2023.10363447.
+
+\bibitem{liu2025flexquant}
+F.~Liu \emph{et al.}, ``FlexQuant: A flexible and efficient dynamic precision
+switching framework for LLM quantization,'' in \emph{Findings of the Association
+for Computational Linguistics: EMNLP 2025}, 2025, pp.~4152--4161,
+doi: 10.18653/v1/2025.findings-emnlp.221.
+
+\bibitem{benoitcattin2020thermal}
+T.~Benoit-Cattin, D.~Velasco-Montero, and J.~Fern{\'a}ndez-Berni, ``Impact of
+thermal throttling on long-term visual inference in a CPU-based edge device,''
+\emph{Electronics}, vol.~9, no.~12, Art. no.~2106, 2020,
+doi: 10.3390/electronics9122106.
+
+\bibitem{liu2025greenllm}
+Q.~Liu, D.~Huang, M.~Zapater, and D.~Atienza, ``GreenLLM: SLO-aware dynamic
+frequency scaling for energy-efficient LLM serving,'' in \emph{Proc. 63rd
+ACM/IEEE Design Automation Conf. (DAC)}, 2026, pp.~1--7,
+doi: 10.1145/3770743.3804074.
+
+\bibitem{patel2024polca}
+P.~Patel \emph{et al.}, ``Characterizing power management opportunities for LLMs
+in the cloud,'' in \emph{Proc. 29th ACM Int. Conf. Architectural Support for
+Programming Languages and Operating Systems (ASPLOS)}, 2024, pp.~207--222,
+doi: 10.1145/3620666.3651329.
+
+\bibitem{stojkovic2025tapas}
+J.~Stojkovic \emph{et al.}, ``TAPAS: Thermal- and power-aware scheduling for LLM
+inference in cloud platforms,'' in \emph{Proc. 30th ACM Int. Conf. Architectural
+Support for Programming Languages and Operating Systems (ASPLOS)}, 2025,
+pp.~1266--1281, doi: 10.1145/3676641.3716025.
+
+\bibitem{kakolyris2024slo}
+A.~K. Kakolyris, D.~Masouros, S.~Xydis, and D.~Soudris, ``SLO-aware GPU DVFS for
+energy-efficient LLM inference serving,'' \emph{IEEE Computer Architecture
+Letters}, vol.~23, no.~2, pp.~150--153, 2024, doi: 10.1109/LCA.2024.3406038.
+
+\bibitem{younesi2025splitwise}
+A.~Younesi, A.~Shabrang Maryan, E.~Oustad, Z.~Najafabadi Samani, M.~Ansari, and
+T.~Fahringer, ``Splitwise: Collaborative edge--cloud inference for LLMs via
+Lyapunov-assisted DRL,'' in \emph{Proc. 18th IEEE/ACM Int. Conf. Utility and
+Cloud Computing (UCC)}, 2025, pp.~1--11, doi: 10.1145/3773274.3774267.
+
+\bibitem{guo2025mobile}
+Q.~Guo, T.~Ouyang, and A.~Wang, ``Large language models on mobile devices: A
+measurement study of single- and multi-instance execution,'' in \emph{Proc. 2nd
+Int. Workshop on Edge and Mobile Foundation Models}, 2025, pp.~43--48,
+doi: 10.1145/3737902.3768359.
+
+\bibitem{renney2026cloudedge}
+H.~Renney, F.~Trad, M.~Mattarock, J.~Evetts, and Z.~Wood, ``Cloud to edge:
+Benchmarking LLM inference on hardware-accelerated single-board computers,'' in
+\emph{Proc. Int. Symp. Networks, Computers and Communications (ISNCC)}, 2026,
+pp.~1--6, doi: 10.1109/ISNCC70543.2026.11693815.
+
+\bibitem{reddi2020mlperf}
+V.~J. Reddi \emph{et al.}, ``MLPerf inference benchmark,'' in \emph{Proc.
+ACM/IEEE 47th Annu. Int. Symp. Computer Architecture (ISCA)}, 2020,
+pp.~446--459, doi: 10.1109/ISCA45697.2020.00045.
+
+\bibitem{luccioni2024power}
+S.~Luccioni, Y.~Jernite, and E.~Strubell, ``Power hungry processing: Watts
+driving the cost of AI deployment?'' in \emph{Proc. ACM Conf. Fairness,
+Accountability, and Transparency (FAccT)}, 2024, pp.~85--99,
+doi: 10.1145/3630106.3658542.
+
+\bibitem{wilhelm2025ept}
+P.~Wilhelm, T.~Wittkopp, and O.~Kao, ``Beyond test-time compute strategies:
+Advocating energy-per-token in LLM inference,'' in \emph{Proc. 5th Workshop on
+Machine Learning and Systems (EuroMLSys)}, 2025, pp.~208--215,
+doi: 10.1145/3721146.3721953.
+
+\bibitem{xu2025npu}
+D.~Xu \emph{et al.}, ``Fast on-device LLM inference with NPUs,'' in \emph{Proc.
+30th ACM Int. Conf. Architectural Support for Programming Languages and Operating
+Systems (ASPLOS)}, 2025, pp.~445--462, doi: 10.1145/3669940.3707239.
+
+\bibitem{brooks2001dtm}
+D.~Brooks and M.~Martonosi, ``Dynamic thermal management for high-performance
+microprocessors,'' in \emph{Proc. 7th Int. Symp. High-Performance Computer
+Architecture (HPCA)}, 2001, pp.~171--182, doi: 10.1109/HPCA.2001.903261.
+
+\bibitem{mei2017dvfs}
+X.~Mei, Q.~Wang, and X.~Chu, ``A survey and measurement study of GPU DVFS on
+energy conservation,'' \emph{Digital Communications and Networks}, vol.~3, no.~2,
+pp.~89--100, 2017, doi: 10.1016/j.dcan.2016.10.001.
+
+\bibitem{han2025dvfs}
+Y.~Han, Z.~Nan, S.~Zhou, and Z.~Niu, ``DVFS-aware DNN inference on GPUs: Latency
+modeling and performance analysis,'' in \emph{Proc. IEEE Int. Conf.
+Communications (ICC)}, 2025, pp.~1274--1279, doi: 10.1109/ICC52391.2025.11161883.
+
+\bibitem{talmor2019csqa}
+A.~Talmor, J.~Herzig, N.~Lourie, and J.~Berant, ``CommonsenseQA: A question
+answering challenge targeting commonsense knowledge,'' in \emph{Proc. Conf. North
+American Chapter of the Association for Computational Linguistics (NAACL-HLT)},
+2019, pp.~4149--4158, doi: 10.18653/v1/N19-1421.
+
+\bibitem{lin2022truthfulqa}
+S.~Lin, J.~Hilton, and O.~Evans, ``TruthfulQA: Measuring how models mimic human
+falsehoods,'' in \emph{Proc. 60th Annu. Meeting of the Association for
+Computational Linguistics (ACL)}, 2022, pp.~3214--3252,
+doi: 10.18653/v1/2022.acl-long.229.
+
+\bibitem{hoefler2015benchmarking}
+T.~Hoefler and R.~Belli, ``Scientific benchmarking of parallel computing
+systems,'' in \emph{Proc. Int. Conf. High Performance Computing, Networking,
+Storage and Analysis (SC)}, 2015, pp.~1--12, doi: 10.1145/2807591.2807644.
+
+\bibitem{schuirmann1987}
+D.~J. Schuirmann, ``A comparison of the two one-sided tests procedure and the power
+approach for assessing the equivalence of average bioavailability,'' \emph{Journal of
+Pharmacokinetics and Biopharmaceutics}, vol.~15, no.~6, pp.~657--680, 1987,
+doi: 10.1007/BF01068419.
+
+\bibitem{mcnemar1947}
+Q.~McNemar, ``Note on the sampling error of the difference between correlated
+proportions or percentages,'' \emph{Psychometrika}, vol.~12, no.~2, pp.~153--157,
+1947, doi: 10.1007/BF02295996.
+
+\bibitem{collberg2016repeatability}
+C.~Collberg and T.~A. Proebsting, ``Repeatability in computer systems research,''
+\emph{Communications of the ACM}, vol.~59, no.~3, pp.~62--69, 2016,
+doi: 10.1145/2812803.
+
+\end{thebibliography}
+
+\section*{Authors Profile}
+\footnotesize
+\textbf{Muhammad Faheem} (23i-0728) is an undergraduate student in the Bachelor of
+Science in Computer Science programme at FAST-NUCES, Islamabad. He is the Primary
+Researcher for Group G12 in Cloud Computing Section A. His work on this project
+includes the experimental protocol, GPU measurement harness, hardware
+experiments, sustained-performance analysis, and manuscript integration. His
+research interests include cloud computing, edge intelligence, LLM inference, and
+reproducible systems experimentation.
+
+\textbf{Irtaza Kazmi} (23i-6001) is an undergraduate student in the Bachelor of
+Science in Computer Science programme at FAST-NUCES, Islamabad. He is the
+Co-Researcher for Group G12 in Cloud Computing Section A. His project work
+includes literature analysis, evaluation methodology, prediction and baseline
+analysis, results verification, and academic documentation. His research
+interests include cloud and edge computing, machine learning systems, LLM
+inference optimisation, and performance-aware resource management.
+
+\end{document}

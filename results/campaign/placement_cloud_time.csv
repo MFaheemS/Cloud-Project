@@ -1,0 +1,7 @@
+device,run,policy,requests,cloud_pct,late_pct_cloud_within_deadline,late_pct_all_cloud_late
+rtx-3050-laptop-gpu,deadline_moving_average_r1,deadline_moving_average,729,19.89,0.27,20.16
+rtx-3050-laptop-gpu,deadline_moving_average_r2,deadline_moving_average,733,19.78,0.14,19.92
+rtx-3050-laptop-gpu,split_cold_r1,split_cold,729,0.0,86.56,86.56
+rtx-3050-laptop-gpu,split_cold_r2,split_cold,733,0.0,82.81,82.81
+rtx-3050-laptop-gpu,split_stopping_rule_r1,split_stopping_rule,729,22.91,15.64,38.55
+rtx-3050-laptop-gpu,split_stopping_rule_r2,split_stopping_rule,733,22.92,13.37,36.29
