@@ -1,0 +1,47 @@
+{
+ "model_tag": "q15b_q4",
+ "model": "qwen2.5:1.5b-instruct-q4_K_M",
+ "model_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+ "workload": "placement",
+ "workload_settings": {
+  "clients": 1
+ },
+ "policy": "split_stopping_rule",
+ "rates": {
+  "cold": 97.45786378397088,
+  "fit": 57.39803527313615,
+  "stopping_rule": 66.87802180812518,
+  "true": 63.14144513837244
+ },
+ "demand_tok_s": 77.96629102717671,
+ "seed": 3,
+ "deadline_s": 5.0,
+ "cloud_s": 3.0,
+ "target": 0.9,
+ "load_s": 1200,
+ "gate": {
+  "start_c": 52,
+  "wait_s": 554,
+  "limit_c": 52
+ },
+ "residency": {
+  "size": 1353128448,
+  "size_vram": 1353128448
+ },
+ "started": "2027-01-02T16:16:11+0500",
+ "machine": {
+  "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "vram_mib": 4096,
+  "driver": "610.91",
+  "vbios": "94.07.3a.00.b2",
+  "default_power_limit_w": 60.0,
+  "max_sm_mhz": 2100,
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "ram_gb": 16,
+  "battery": true,
+  "ollama": "0.24.0"
+ },
+ "load_start_t": 10.001,
+ "valid": true
+}

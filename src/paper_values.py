@@ -19,6 +19,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import campaign_analysis as ca  # noqa: E402
 import estimators as est  # noqa: E402
+import extra_analysis as ex  # noqa: E402
 import placement as pl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,6 +92,7 @@ def build():
         put(f"cold.{k}", num(r["cold_mean"]), s), put(f"cold_sd.{k}", num(r["cold_sd"]), s)
         put(f"ref.{k}", num(r["ref_mean"]), s), put(f"ref_sd.{k}", num(r["ref_sd"]), s)
         put(f"loss.{k}", num(r["loss_pct_mean"]), s), put(f"loss_sd.{k}", num(r["loss_pct_sd"]), s)
+        put(f"loss_min.{k}", num(r["loss_min"]), s), put(f"loss_max.{k}", num(r["loss_max"]), s), put(f"runs.{k}", r["runs"], s)
         put(f"loss_range.{k}", " and ".join(num(v) for v in sorted((float(r["loss_min"]), float(r["loss_max"])))), s)
         if r["ci95_low"]:
             put(f"loss_ci.{k}", f"{num(r['ci95_low'])} to {num(r['ci95_high'])}", s)
@@ -210,43 +212,169 @@ def build():
         put(f"{k}.time", num(r["measuring_s_mean"], 0), "q3_sensitivity.csv")
 
     # ---- placement (question 7)
-    # key: mean over the runs of a policy; key.each: every run in the text; key.tab: every run in the table
-    def each(key, texts, source):
-        put(f"{key}.each", " and ".join([", ".join(texts[:-1]), texts[-1]] if len(texts) > 1 else texts), source)
-        put(f"{key}.tab", " / ".join(texts), source)
+    # key: mean over the runs of a policy; key.span: lowest and highest run
+    def both(key, xs, source, n=1, mark=""):
+        put(key, num(np.mean(xs), n) + mark, source), put(f"{key}.span", span(xs, n) + mark, source)
 
     group = defaultdict(list)
     for r in sorted(table("placement_check.csv"), key=lambda r: r["run"]):
         group[f"{r['policy']}.{r['measure'].split('_')[0]}"].append((float(r["real_gpu"]), float(r["replay_mean"])))
     for k, v in group.items():
         for name, xs in (("real", [a for a, _ in v]), ("replay", [b for _, b in v]), ("diff", [abs(a - b) for a, b in v])):
-            put(f"{name}.{k}", num(np.mean(xs)), "placement_check.csv"), each(f"{name}.{k}", [num(i) for i in xs], "placement_check.csv")
+            both(f"{name}.{k}", xs, "placement_check.csv")
     assert len({len(v) for v in group.values()}) == 1                                  # the same number of runs for every policy
     put("n_place", str(len(next(iter(group.values())))), "placement_check.csv")
+    put("replay.max", num(max(abs(a - b) for k, v in group.items() if k.endswith(".late") for a, b in v)), "placement_check.csv")
     group = defaultdict(list)
     for r in sorted(table("placement_cloud_time.csv"), key=lambda r: r["run"]):
         group[r["policy"]].append(float(r["late_pct_all_cloud_late"]))
     for k, xs in group.items():
-        put(f"worst_cloud.{k}", num(np.mean(xs)), "placement_cloud_time.csv"), each(f"worst_cloud.{k}", [num(i) for i in xs], "placement_cloud_time.csv")
+        both(f"worst_cloud.{k}", xs, "placement_cloud_time.csv")
     assert min(group["split_cold"]) > max(group["split_stopping_rule"]) > min(group["split_stopping_rule"]) > max(group["deadline_moving_average"])   # the text says that the order stays
-    parts = defaultdict(lambda: defaultdict(list))
+    parts, unfinished, n_req = defaultdict(lambda: defaultdict(list)), defaultdict(bool), {}
     for x in sorted((x for x in runs if x.part == "placement"), key=lambda x: x.id):
         name = x.meta["policy"]
         with open(DATA / x.device / "placement" / x.id / "arrivals.csv", newline="", encoding="utf8") as f:
             q = list(csv.DictReader(f))
         s = pl.score([(float(i["arrival_s"]), i["on_edge"] == "1", float(i["latency_s"] or math.inf)) for i in q], x.meta["deadline_s"])
-        parts["p95"][name].append(num(s["p95_s"]) if math.isfinite(s["p95_s"]) else "--$^{*}$")
-        parts["edge_rate"][name].append(num(x.rate(REF))), parts["edge_clock"][name].append(num(x.tel(x.clock, REF), 0))
-        parts["n_req"]["all"].append((x.meta["seed"], str(len(q))))
+        row = next(r for r in table("extra_placement.csv") if r["run"] == x.id)
+        unfinished[name] |= not math.isfinite(s["p95_s"])
+        parts["p95"][name].append(s["p95_s"] if math.isfinite(s["p95_s"]) else float(row["p95_s"]))
+        parts["finished"][name].append(float(row["finished_pct"])), parts["open"][name].append(100 - float(row["finished_pct"]))
+        parts["edge_rate"][name].append(x.rate(REF))
+        assert n_req.setdefault(x.meta["seed"], len(q)) == len(q)                      # the same arrivals for all policies of a round
         if "demand" not in V:
             put("demand", num(x.meta["demand_tok_s"]), "meta.json")
             for k, v in x.meta["rates"].items():
                 put(f"rate.{k}", num(v), "meta.json")
 
-    each("n_req", [n for _, n in sorted(set(parts.pop("n_req")["all"]))], "arrivals.csv")   # one number per round
+    put("n_req", span(list(n_req.values()), 0), "arrivals.csv")
     for key, v in parts.items():
-        for name, texts in v.items():
-            each(f"{key}.{name}", texts, "placement run")
+        for name, xs in v.items():
+            both(f"{key}.{name}", xs, "placement run", mark="$^{*}$" if key == "p95" and unfinished[name] else "")
+    for key, q in zip(("cold_rule", "rule_queue"), table("extra_placement_pairs.csv"), strict=True):
+        assert q["rounds"] == q["rounds_with_more_late"] == V["n_place"][0] == "5" and float(q["low95"]) > 0      # rule of the plan for "better"; the text says five
+        put(f"pair.{key}", num(q["difference_points"]), "extra_placement_pairs.csv")
+        put(f"pair.{key}.ci", f"{num(q['low95'])} to {num(q['high95'])}", "extra_placement_pairs.csv")
+
+    # ---- additional analysis (extra_analysis.py)
+    rows_x = table("extra_estimators.csv")
+    for m in sorted({r["estimator"] for r in rows_x}):
+        for prefix, kind, part in (("x", "decode", "main"), ("xd", "delivered", "main")):
+            q = [((DEV[r["device"]], r["model"]), float(r["error_pct"])) for r in rows_x if (r["estimator"], r["rate_type"], r["part"]) == (m, kind, part)]
+            if q:
+                mean, worst, share_ok = ex.summary(q)
+                put(f"{prefix}.both.{m}", num(mean), "extra_estimators.csv"), put(f"{prefix}.worst.{m}", num(worst), "extra_estimators.csv")
+                put(f"{prefix}.in5.{m}", num(share_ok), "extra_estimators.csv")
+                for d in ("3050", "4070"):
+                    of_d = ex.summary([i for i in q if i[0][0] == d])
+                    put(f"{prefix}.{d}.{m}", num(of_d[0]), "extra_estimators.csv"), put(f"{prefix}.{d}.worst.{m}", num(of_d[1]), "extra_estimators.csv")
+                    put(f"{prefix}.{d}.in5.{m}", num(of_d[2]), "extra_estimators.csv")
+                    put(f"{prefix}.{d}.in5n.{m}", f"{sum(abs(e) <= 5 for k, e in q if k[0] == d)} of {sum(k[0] == d for k, _ in q)}", "extra_estimators.csv")
+                    put(f"{prefix}.{d}.time.{m}", num(np.mean([float(r["measuring_s"]) for r in rows_x if (r["estimator"], r["rate_type"], r["part"], DEV[r["device"]]) == (m, kind, part, d)]), 0), "extra_estimators.csv")
+        put(f"x.time.{m}", num(np.mean([float(r["measuring_s"]) for r in rows_x if (r["estimator"], r["rate_type"], r["part"]) == (m, "decode", "main")]), 0), "extra_estimators.csv")
+        q = [(r["workload"], float(r["error_pct"])) for r in rows_x if r["estimator"] == m and r["part"] == "workload" and DEV[r["device"]] == "3050"]
+        mean, worst, _ = ex.summary(q)
+        put(f"xw.{m}", num(mean), "extra_estimators.csv"), put(f"xw_worst.{m}", num(worst), "extra_estimators.csv")
+    f = lambda k: float(V[k][0].replace("$-$", "-"))  # noqa: E731
+    for m in ca.METHODS:                                                               # both scripts must give the same errors
+        assert V[f"x.both.{m}"][0] == V[f"err.main.{m}"][0] and V[f"x.worst.{m}"][0] == V[f"worst.main.{m}"][0], m
+    assert f("x.3050.exp_300_bounded") < f("x.3050.clock_300") < f("x.3050.power_300") < f("x.3050.direct_300")       # stated in the text
+    assert min(f(f"x.3050.{m}") for m in ("exp_300_bounded", "exp_300_free", "clock_300", "power_300", "direct_300")) > 10
+    assert f("x.in5.direct_900") >= 90 > f("x.in5.stopping_rule") and f("x.both.direct_900") <= f("x.both.stopping_rule")
+    for r in table("extra_tradeoff.csv"):
+        for k, c in (("mean", "rtx3050_mean"), ("worst", "rtx3050_worst"), ("in5", "rtx3050_share_within_5pct")):   # the laptop that throttles
+            put(f"tr.{r['estimator']}.{r['window_s']}.{k}", num(r[c]), "extra_tradeoff.csv")
+    fits = {int(r["window_s"]): r for r in table("extra_tradeoff.csv") if r["estimator"] == "fit"}
+    assert min(fits, key=lambda w: float(fits[w]["rtx3050_mean"])) == min(fits, key=lambda w: float(fits[w]["rtx3050_worst"])) == 480
+    rule = [r for r in table("extra_settings_3050.csv") if r["estimator"] == "stopping_rule"]
+    chosen = next(r for r in rule if r["setting"] == "tolerance 2%, gap 120 s")
+    assert num(chosen["error_pct_mean"]) == V["x.3050.stopping_rule"][0] and num(chosen["measuring_s_mean"], 0) == V["x.3050.time.stopping_rule"][0]
+    tau = [float(r["error_pct_mean"]) for r in table("extra_settings_3050.csv") if r["estimator"] == "fit_300"]
+    put("tau_cap.low", num(min(tau)), "extra_settings_3050.csv"), put("tau_cap.high", num(max(tau)), "extra_settings_3050.csv")
+    fast, safe = [r for r in rule if float(r["measuring_s_mean"]) < 600], [r for r in rule if float(r["error_pct_worst"]) < 8]
+    put("rule_fast_worst", num(min(float(r["error_pct_worst"]) for r in fast)), "extra_settings_3050.csv")
+    put("rule_fast_time", span([float(r["measuring_s_mean"]) for r in fast], 0), "extra_settings_3050.csv")
+    assert len(fast) == 4 and len(safe) == 5 and not any(r in safe for r in fast)               # both numbers are in the text
+    put("rule_safe_time", span([float(r["measuring_s_mean"]) for r in safe], 0), "extra_settings_3050.csv")
+    put("rule_safe_capped", span([float(r["runs_flagged"]) for r in safe], 0), "extra_settings_3050.csv")
+    assert len(rule) == 12
+    put("d900.worst2", num(max(abs(float(r["error_pct"])) for r in rows_x if (r["estimator"], r["rate_type"], r["part"]) == ("direct_900", "decode", "main")), 2), "extra_estimators.csv")
+    for r in table("extra_delivered.csv"):
+        k = f"{DEV[r['device']]}.{r['model']}"
+        put(f"del_cold.{k}", num(r["cold_tok_s"]), "extra_delivered.csv"), put(f"del_ref.{k}", num(r["rate_20min_tok_s"]), "extra_delivered.csv")
+    put("del_loss.3050", span([float(r["loss_pct"]) for r in table("extra_delivered.csv") if DEV[r["device"]] == "3050"]), "extra_delivered.csv")
+    for r in table("extra_clock_model.csv"):
+        put(f"clk_fixed.{r['model']}", num(r["fixed_share_pct"], 0), "extra_clock_model.csv"), put(f"clk_r2.{r['model']}", num(r["r2"], 2), "extra_clock_model.csv")
+    cyc = {r["model"]: float(r["kilocycles_per_token"]) for r in table("extra_clock_model.csv")}
+    put("clk_cycles", num(100 * (cyc["q15b_q4"] / cyc["q15b_q8"] - 1), 0), "extra_clock_model.csv")
+    for r in table("extra_horizon.csv"):
+        if DEV[r["device"]] == "3050":
+            for w in ("20", "40"):
+                put(f"hor.{w}.{r['estimator']}", num(abs(float(r[f"error_{w}min_pct"]))), "extra_horizon.csv")
+            if r["estimator"] in ("stopping_rule", "exp_300_bounded"):                 # "above" and "below" in the text
+                assert all((float(r[f"error_{w}min_pct"]) > 0) == (r["estimator"] == "stopping_rule") for w in ("20", "40"))
+    for d in ("3050", "4070"):
+        for name, n in (("together", "3"), ("alone", "0")):
+            v = [float(r["median_decode_tok_s"]) for r in table("extra_clients.csv")
+                 if DEV[r["device"]] == d and r["together_within_s"] == "0.25" and r["others_started_together"] == n]
+            put(f"{name}.{d}", span(v, 0), "extra_clients.csv")
+    slope = table("extra_power_slope.csv")
+    assert len(slope) == 12 and min(float(r["correlation"]) for r in slope) > 0.95
+    put("watt.pct", span([float(r["pct_of_20min_rate_per_w"]) for r in slope]), "extra_power_slope.csv")
+    clients = [r for r in table("extra_clients.csv") if DEV[r["device"]] == "4070" and r["together_within_s"] == "0.25"]
+    put("clients.cpu", span([float(r["cpu_pct"]) for r in clients], 0), "extra_clients.csv"), put("clients.prompt", span([float(r["median_prompt_s"]) for r in clients], 2), "extra_clients.csv")
+    x = next(x for x in runs if x.device == A and x.id == "q15b_q4_par4_r1")           # a step of the total rate while the clock did not change
+    step = [(sum(q["tokens"] for q in x.req if a < q["end_s"] <= a + 60) / 60, x.tel(x.clock, (a, a + 60))) for a in (300, 360)]
+    assert abs(step[0][1] - step[1][1]) < 1
+    put("step.before", num(step[0][0]), "requests.csv"), put("step.after", num(step[1][0]), "requests.csv"), put("step.clock", num(step[0][1], 0), "requests.csv")
+    # the five placement runs that kept the GPU busy, as a test of the estimators on runs made after their settings were fixed
+    sat = defaultdict(list)
+    for r in table("extra_saturated.csv"):
+        sat[r["estimator"]].append(abs(float(r["error_pct"])))
+    for m, xs in sat.items():
+        assert len(xs) == 5
+        put(f"sat.{m}", num(np.mean(xs)), "extra_saturated.csv"), put(f"sat.worst.{m}", num(max(xs)), "extra_saturated.csv"), put(f"sat.n5.{m}", str(sum(e <= 5 for e in xs)), "extra_saturated.csv")
+    put("sat.best300", num(min(np.mean(xs) for m, xs in sat.items() if "300" in m)), "extra_saturated.csv")
+    service = table("extra_service.csv")
+    full = lambda r: float(r["busy_pct"]) > 99.9  # noqa: E731
+    col_s = lambda q, k: [float(r[k]) for r in q]  # noqa: E731
+    place = [r for r in service if r["part"] == "placement"]
+    cold_s, rest = [r for r in place if r["policy"] == "split_cold"], [r for r in place if not full(r)]
+    assert all(map(full, cold_s)) and len({r["day"] for r in cold_s}) == 3             # three days
+    put("sat.decode", span(col_s(cold_s, "decode_tok_s")), "extra_service.csv")
+    put("main.decode", span(col_s([r for r in service if r["part"] == "main"], "decode_tok_s")), "extra_service.csv")
+    put("service.pause", span(col_s(rest, "service_tok_s")), "extra_service.csv"), put("service.pause.busy", span(col_s(rest, "busy_pct"), 0), "extra_service.csv")
+    assert (len(rest), len(place) - len(rest), V["sat.n5.stopping_rule"][0], V["sat.n5.direct_900"][0]) == (8, 7, "3", "5")      # written as words in the text
+    put("service.full", span(col_s([r for r in place if full(r)], "service_tok_s")), "extra_service.csv")
+    rule_late = {r["run"]: float(r["real_gpu"]) for r in table("placement_check.csv") if r["policy"] == "split_stopping_rule" and r["measure"] == "late_pct"}
+    worst_two = sorted(rule_late, key=rule_late.get)[-2:]
+    assert {r["run"] for r in place if full(r) and r["policy"] == "split_stopping_rule"} == set(worst_two)     # stated in the text
+    for k in ("stopping_rule", "cold"):
+        put(f"edge_load.{k}", num(pl.TARGET * float(next(x for x in runs if x.part == "placement").meta["rates"][k])), "meta.json")
+    assert float(V["edge_load.stopping_rule"][0]) < float(V["rate.true"][0]) < float(V["demand"][0]) < float(V["edge_load.cold"][0])
+    services, drawn = {r["service"]: r for r in table("cloud_trace_services.csv")}, table("cloud_trace_placement.csv")
+    for name, k in (("GPT-3.5", "gpt35"), ("GPT-4", "gpt4")):
+        q = services[name]
+        put(f"trace.{k}.median", num(float(q["median_s"]), 0), "cloud_trace_services.csv")
+        put(f"trace.{k}.p95", num(float(q["p95_s"]), 0), "cloud_trace_services.csv")
+        put(f"trace.{k}.fail", num(100 * int(q["without_answer"]) / int(q["requests"])), "cloud_trace_services.csv")
+        late = {p: [float(r["late_pct"]) for r in drawn if r["service"] == name and r["policy"] == p] for p in ("split_cold", "split_stopping_rule", "deadline_moving_average")}
+        assert min(late["split_cold"]) > max(late["split_stopping_rule"]) and min(late["split_stopping_rule"]) > max(late["deadline_moving_average"])   # the text says that the order stays
+        for p, xs in late.items():
+            both(f"trace.{k}.{p}", xs, "cloud_trace_placement.csv")
+    put("trace.strict", num(max(float(r["late_pct_if_5s_is_late"]) - float(r["late_pct"]) for r in drawn)), "cloud_trace_placement.csv")
+    put("trace.n", f"{sum(int(r['selected']) for r in services.values()):,}", "cloud_trace_services.csv")
+    per_request = (53 * 0.50 + 128 * 1.50) / 1e6                                       # list price of GPT-3.5 Turbo in US dollars, 53 prompt tokens
+    for p in ("split_stopping_rule", "deadline_moving_average"):
+        share = np.mean([int(r["cloud_requests"]) / int(r["requests"]) for r in drawn if r["policy"] == p])
+        put(f"trace.cost.{p}", num(1000 * share * per_request, 3), "cloud_trace_placement.csv")
+    model = [r for r in table("thermal_model_check.csv")]
+    assert len(model) == 45
+    for name, rounds in (("", "12345"), (".first", "12"), (".new", "345")):
+        for k, m in (("rate", "edge_decode_tok_s"), ("late", "late_pct")):
+            put(f"model.{k}{name}", num(max(abs(float(r["difference"])) for r in model if r["measure"] == m and r["run"][-1] in rounds)), "thermal_model_check.csv")
+    assert float(V["model.rate.first"][0]) > 5 and float(V["model.late.new"][0]) > 10             # the text says that the check failed
 
     # ---- facts behind the limitations
     cold = (0, 60)

@@ -7,14 +7,16 @@ Figures of the revised paper, drawn from the repeated runs and their result file
   fig_framework.pdf       Fig. 1  framework of the study
   fig_method.pdf          Fig. 2  protocol and the estimators on one measured run
   fig_sustained.pdf       Fig. 3  decode rate and temperature on both laptops
-  fig_time_constants.pdf  Fig. 4  time constants of temperature and decode rate
-  fig_sensitivity.pdf     Fig. 5  estimator error against measurement time and settings
+  fig_sensitivity.pdf     Fig. 4  trade-off between measuring time and estimator error
 
-Run campaign_analysis.py first.
+  fig_time_constants.pdf  time constants of temperature and decode rate (not in the paper, its numbers are in Section V-C)
+
+Run campaign_analysis.py and extra_analysis.py first.
 """
 import csv
 import math
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
@@ -62,29 +64,29 @@ def smooth(t, y, grid, w=30):
 
 # ------------------------------------------------------------------ Fig. 1
 STAGES = [
-    ("#1c5cab", "#eef4fc", "Baseline reproduction",
-     ["Husom et al. scripts; prompts and scoring unchanged",
-      "CommonsenseQA and TruthfulQA, 200 prompts × 5 repeats",
-      "Q4_K_M reproduced; Q8_0 and FP16 added",
-      "z-test with published accuracy; McNemar test of Q4 and Q8"],
-     "Table III (accuracy)"),
-    ("#0f7a53", "#ecf7f2", "Sustained-load measurement",
+    ("#0f7a53", "#ecf7f2", "Sustained-load runs",
      ["Cool start, 20-min load, 3 runs",
       "Two laptop GPUs, two model families, Q4 and Q8",
       "NVML at 10 Hz: temperature, power, clock, throttling"],
-     "Table IV; Figs. 3 and 4"),
-    ("#b4441b", "#fdf0ea", "Sustained-rate estimators",
-     ["Cold rate (60 s) and direct measurement (300 s)",
-      "Fit $y(t)=a+b\\,e^{-t/\\tau}$, free and with limits",
+     "Table III; Fig. 3"),
+    ("#1c5cab", "#eef4fc", "Fixed-clock runs",
+     ["Q4 and Q8 at four fixed clock settings, no throttling",
+      "Does the clock predict the sustained rate? Limit: 5%",
+      "Time per token split into a part that scales with the clock and a part that does not"],
+     "Section V-B"),
+    ("#b4441b", "#fdf0ea", "Offline estimators",
+     ["Direct: 60, 300 and 900 s",
+      "Clock ratio and power ratio",
+      "Fit $y(t)=a+b\\,e^{-t/\\tau}$, free and bounded",
       "Stopping rule: measure until the rate stops falling",
-      "Settings fixed on earlier runs"],
-     "Fig. 2"),
-    ("#6a4c93", "#f3effa", "Evaluation",
-     ["Error, worst case and time on runs not used for tuning",
-      "Sensitivity: time, tolerance, gap, τ limit",
-      "Placement policies in closed-loop runs on the GPU",
-      "Reference: mean rate from 960 to 1,200 s"],
-     "Table V; Fig. 5; Table VI"),
+      "Error against measuring time"],
+     "Table IV; Figs. 2 and 4"),
+    ("#6a4c93", "#f3effa", "Case study",
+     ["Closed-loop runs, random arrivals, 5-s deadline",
+      "Fixed split: needs an offline rate",
+      "Queue-aware rule: uses its own recent rate",
+      "Late, cloud and finished requests"],
+     "Table V"),
 ]
 
 
@@ -99,7 +101,7 @@ def fig_framework(runs):
     ax.text(0.06, top + th + 0.04, "PROBLEM", fontsize=6.2, color=MUTED, weight="bold", va="bottom")
     chips = [(0.06, 1.62, "Short benchmark on a cool GPU", "gives the profiled service rate"),
              (1.86, 1.80, "Sustained load can throttle", f"RTX 3050: decode rate falls by {min(loss):.0f}–{max(loss):.0f}%"),
-             (3.84, 1.62, "Placement trusts a stale rate", "the edge receives too much work")]
+             (3.84, 1.62, "A number fixed in advance", "split, capacity plan, benchmark")]
     for i, (cx, w, a, b) in enumerate(chips):
         rbox(ax, cx, top, w, th, "#f5f5f3", LINE)
         ax.text(cx + w / 2, top + th - 0.095, a, fontsize=6.8, color=INK, ha="center", va="top", weight="bold")
@@ -109,8 +111,8 @@ def fig_framework(runs):
     gx, gw = 5.70, 1.40
     ax.text(gx, top + th + 0.04, "GOAL", fontsize=6.2, color=MUTED, weight="bold", va="bottom")
     rbox(ax, gx, top, gw, th, "#fff7e0", "#c98500", lw=1.0)
-    ax.text(gx + gw / 2, top + th - 0.095, "Estimate the sustained rate", fontsize=6.8, color=INK, ha="center", va="top", weight="bold")
-    ax.text(gx + gw / 2, top + 0.11, "before the work is placed", fontsize=6.3, color=MUTED, ha="center", va="bottom")
+    ax.text(gx + gw / 2, top + th - 0.095, "Predict the 20-min rate", fontsize=6.8, color=INK, ha="center", va="top", weight="bold")
+    ax.text(gx + gw / 2, top + 0.11, "and the time this takes", fontsize=6.3, color=MUTED, ha="center", va="bottom")
     arrow(ax, (5.49, top + th / 2), (gx - 0.03, top + th / 2))
 
     ax.text(0.06, 2.315, "FOUR-STAGE FRAMEWORK", fontsize=6.2, color=MUTED, weight="bold", va="top")
@@ -128,7 +130,7 @@ def fig_framework(runs):
         if i < 3:
             arrow(ax, (cx + cw + 0.015, cy + ch / 2), (cx + cw + gap - 0.015, cy + ch / 2))
 
-    x2 = 0.06 + (cw + gap)
+    x2 = 0.06
     ins = fig.add_axes([(x2 + 0.24) / W, (cy + 0.40) / H, (cw - 0.38) / W, 0.25 / H])
     grid = np.arange(5, 1201, 5)
     t, y = zip(*x.series)
@@ -147,8 +149,8 @@ def fig_framework(runs):
     ax.text(0.16, 0.22, "TESTBED\nAND DATA", fontsize=6.2, color=MUTED, weight="bold", va="center", linespacing=1.2)
     ax.text(1.0, 0.275, "NVIDIA RTX 3050 Laptop GPU (4 GB) and RTX 4070 Laptop GPU (8 GB)   |   Windows 11   |   Ollama 0.24.0 "
             "(llama.cpp, GGUF)   |   NVML", fontsize=6.3, color=INK, va="center")
-    ax.text(1.0, 0.155, "Qwen2.5 1.5B and Llama 3.2 1B: Q4_K_M and Q8_0   |   raw logs, analysis plan and analysis scripts in the public "
-            "repository", fontsize=6.3, color=INK, va="center")
+    ax.text(1.0, 0.155, "Qwen2.5 1.5B and Llama 3.2 1B: Q4_K_M and Q8_0   |   setup checked with the accuracy of Husom et al. (Table VI)   |   "
+            "raw logs, plan and scripts public", fontsize=6.3, color=INK, va="center")
     save(fig, "fig_framework")
 
 
@@ -158,7 +160,7 @@ def fig_method(runs):
     s = x.series
     cold, direct, fit, rule, ref = est.cold(s), est.direct(s), est.exponential(s), est.plateau(s), x.rate((960, 1200))
     stop = rule["cost_s"]
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.16, 2.05), gridspec_kw={"width_ratios": [1, 1.25]})
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.16, 1.95), gridspec_kw={"width_ratios": [1, 1.25]})
     a1.set_xlim(-430, 1640), a1.set_ylim(0, 1), a1.axis("off")
     for a, b, c, txt in ((-410, 0, "#f1f1ef", "Cool until\nstable"), (0, 1200, "#e3edf9", "Continuous load: 20 min"),
                          (1200, 1630, "#f1f1ef", "Recovery:\n2 min")):
@@ -166,8 +168,8 @@ def fig_method(runs):
         a1.text((a + b) / 2, 0.725, txt, ha="center", va="center", fontsize=6.3, color=INK)
     for t in (0, 1200):
         a1.text(t, 0.595, f"{t:,} s", ha="center", va="top", fontsize=6, color=MUTED)
-    marks = [(0, 60, INK, "0–60 s: cold rate", 0.43), (0, 300, ORANGE, "0–300 s: direct measurement and fit", 0.31),
-             (0, stop, BLUE, "stopping rule", 0.19), (960, 1200, GREEN, "960–1,200 s: reference", 0.07)]
+    marks = [(0, 60, INK, "0–60 s: cold rate", 0.43), (0, 300, ORANGE, "0–300 s: direct, clock, power, fit", 0.31),
+             (0, stop, BLUE, "stopping rule", 0.19), (960, 1200, GREEN, "960–1,200 s: 20-min rate", 0.07)]
     for a, b, c, txt, y in marks:
         a1.add_patch(Rectangle((a, y), b - a, 0.06, fc=c, ec="none"))
         a1.text(b + 25, y + 0.03, txt, ha="left", va="center", fontsize=6, color=INK)
@@ -189,7 +191,7 @@ def fig_method(runs):
     a2.text(68, cold["rate"] + 1, f"cold {cold['rate']:.1f}", va="center", **note)
     a2.text(308, direct["rate"] + 6, f"direct {direct['rate']:.1f}", va="center", **note)
     a2.text(stop - 30, rule["rate"] + 9, f"stopping rule {rule['rate']:.1f}", va="center", ha="center", **note)
-    a2.text(1200, ref + 9, f"reference {ref:.1f}", va="center", ha="right", **note)
+    a2.text(1200, ref + 9, f"20-min rate {ref:.1f}", va="center", ha="right", **note)
     a2.text(560, 60.5, f"bounded fit: a = {fit['rate']:.1f}", va="center", ha="center", **note)
     a2.set_xlim(0, 1210), a2.set_ylim(55, 128)
     a2.set_xlabel("Time under continuous load (s)"), a2.set_ylabel("Decode rate (tokens/s)")
@@ -201,7 +203,7 @@ def fig_method(runs):
 
 # ------------------------------------------------------------------ Fig. 3
 def fig_sustained(runs):
-    fig, (a1, a2) = plt.subplots(2, 1, figsize=(3.5, 3.15), sharex=True, gridspec_kw={"height_ratios": [1.45, 1]})
+    fig, (a1, a2) = plt.subplots(2, 1, figsize=(3.5, 3.0), sharex=True, gridspec_kw={"height_ratios": [1.45, 1]})
     grid = np.arange(15, 1201, 5)
     for dev, style in ((A, "-"), (B, (0, (3, 1.2)))):
         for tag, c in (("q15b_q4", BLUE), ("q15b_q8", ORANGE)):
@@ -213,11 +215,11 @@ def fig_sustained(runs):
             a2.plot(grid, hot.mean(0), color=c, lw=1.2, ls=style)
     a1.axvspan(0, 60, color=BAND, lw=0, zorder=0), a2.axvspan(0, 60, color=BAND, lw=0, zorder=0)
     a1.axvspan(960, 1200, color="#e4f4ed", lw=0, zorder=0), a2.axvspan(960, 1200, color="#e4f4ed", lw=0, zorder=0)
-    a1.text(520, 219, "RTX 4070, Q4_K_M", fontsize=6.5, color=INK, ha="center", va="center")
-    a1.text(520, 147, "RTX 4070, Q8_0", fontsize=6.5, color=INK, ha="center", va="center")
-    a1.text(330, 107, "RTX 3050, Q4_K_M", fontsize=6.5, color=INK, ha="left", va="center")
-    a1.text(330, 60, "RTX 3050, Q8_0", fontsize=6.5, color=INK, ha="left", va="center")
-    a1.set_ylim(40, 262), a1.set_ylabel("Decode rate (tokens/s)")
+    a1.text(520, 224, "RTX 4070, Q4_K_M", fontsize=6.5, color=INK, ha="center", va="center")
+    a1.text(520, 152, "RTX 4070, Q8_0", fontsize=6.5, color=INK, ha="center", va="center")
+    a1.text(330, 109, "RTX 3050, Q4_K_M", fontsize=6.5, color=INK, ha="left", va="center")
+    a1.text(330, 58, "RTX 3050, Q8_0", fontsize=6.5, color=INK, ha="left", va="center")
+    a1.set_ylim(40, 285), a1.set_ylabel("Decode rate (tokens/s)")
     a1.set_title("(a) Qwen2.5 1.5B, mean and range of three runs", loc="left")
     a1.legend([Line2D([], [], color=BLUE, lw=1.4), Line2D([], [], color=ORANGE, lw=1.4)], ["Q4_K_M", "Q8_0"], ncol=2, frameon=False,
               loc="upper right", bbox_to_anchor=(0.8, 1.02), handlelength=1.5, columnspacing=1)
@@ -231,7 +233,7 @@ def fig_sustained(runs):
     save(fig, "fig_sustained")
 
 
-# ------------------------------------------------------------------ Fig. 4
+# ------------------------------------------------------------------ not in the paper
 def fig_time_constants():
     names = {"q15b_q4": "Qwen 1.5B Q4", "q15b_q8": "Qwen 1.5B Q8", "l1b_q4": "Llama 1B Q4", "l1b_q8": "Llama 1B Q8"}
     rows = [r for r in table("time_constants.csv") if r["device"] == A]
@@ -260,40 +262,38 @@ def fig_time_constants():
     save(fig, "fig_time_constants")
 
 
-# ------------------------------------------------------------------ Fig. 5
+# ------------------------------------------------------------------ Fig. 4
 def fig_sensitivity():
-    rows = table("q3_sensitivity.csv")
-    err = lambda r: float(r["error_pct_mean"])  # noqa: E731
-    fig, axs = plt.subplots(1, 3, figsize=(7.16, 2.0))
-    ax = axs[0]
-    for name, c, m, lab in (("direct", GREY, "s", "direct, last 60 s"), ("exp_bounded", ORANGE, "o", "bounded fit")):
-        q = [r for r in rows if r["estimator"] == name and "tau" not in r["setting"]]
-        ax.plot([float(r["measuring_s_mean"]) for r in q], [err(r) for r in q], color=c, marker=m, ms=3.2, lw=1.2, label=lab)
+    rows, trade = table("extra_settings_3050.csv"), table("extra_tradeoff.csv")          # the laptop that throttles
+    n_runs = len([r for r in table("runs.csv") if r["part"] == "main" and "3050" in r["device"]])
     main = next(r for r in rows if r["estimator"] == "stopping_rule" and r["setting"] == "tolerance 2%, gap 120 s")
-    ax.plot(float(main["measuring_s_mean"]), err(main), color=BLUE, marker="D", ms=5, lw=0, label="stopping rule (mean time)")
-    ax.set_xlabel("Measurement time (s)"), ax.set_ylabel("Mean error (%)"), ax.set_ylim(0, 47)
-    ax.set_xticks([0, 300, 600, 900])
-    ax.set_title("(a) Error against measurement time", loc="left"), ax.legend(frameon=False, loc="upper right")
-    ax = axs[1]
+    fig, axs = plt.subplots(1, 3, figsize=(7.16, 2.15))
+    for ax, col, own, title, top in ((axs[0], "rtx3050_mean", "error_pct_mean", "(a) Mean error", 70), (axs[1], "rtx3050_worst", "error_pct_worst", "(b) Error of the worst run", 92)):
+        for name, c, m, lab in (("direct", GREY, "s", "direct"), ("clock", GREEN, "^", "clock ratio"), ("fit", ORANGE, "o", "bounded fit")):
+            q = [r for r in trade if r["estimator"] == name]
+            ax.plot([float(r["window_s"]) for r in q], [float(r[col]) for r in q], color=c, marker=m, ms=3.2, lw=1.2, label=lab)
+        ax.plot(float(main["measuring_s_mean"]), float(main[own]), color=BLUE, marker="D", ms=5, lw=0, label="stopping rule")
+        ax.axhline(5, color=GREY, lw=0.7, ls=":")
+        ax.set_xlabel("Measuring time (s)"), ax.set_ylabel("Error (%)"), ax.set_ylim(0, top), ax.set_xlim(0, 940)
+        ax.set_xticks([0, 300, 600, 900]), ax.set_title(title, loc="left")
+    axs[0].legend(frameon=False, loc="upper right", handlelength=1.6)
+    ax = axs[2]
+    stable = lambda r: 100 * (1 - int(r["runs_flagged"]) / n_runs)  # noqa: E731
     for gap, c, m in ((60, GREY, "s"), (120, BLUE, "D"), (180, GREEN, "o")):
         q = [r for r in rows if r["estimator"] == "stopping_rule" and r["setting"].endswith(f"gap {gap} s")]
-        x = [float(r["setting"].split("%")[0].split()[-1]) for r in q]
-        ax.plot(x, [err(r) for r in q], color=c, marker=m, ms=3.4, lw=1.2, label=f"gap {gap} s")
-    ax.plot(2, err(main), marker="o", ms=9, mfc="none", mec=INK, mew=0.8, lw=0)
-    ax.annotate("fixed in advance", (2.05, err(main) - 0.3), xytext=(2.5, -3.4), fontsize=6.2, color=INK, va="center", ha="left")
+        ax.scatter([stable(r) for r in q], [float(r["error_pct_worst"]) for r in q], color=c, marker=m, s=16, lw=0, label=f"gap {gap} s", zorder=3)
+    spots = defaultdict(list)                                              # settings at nearly the same place share one label
+    for r in rows:
+        if r["estimator"] == "stopping_rule":
+            spots[round(stable(r)), round(float(r["error_pct_worst"]))].append(round(float(r["measuring_s_mean"])))
+    for k, ((x, y), t) in enumerate(sorted(spots.items())):                  # labels alternate above and below
+        left, below = x == 100, k % 2 == 1
+        ax.annotate((f"{min(t)}" if min(t) == max(t) else f"{min(t)}–{max(t)}") + " s", (x, y), xytext=(-6, 0) if left else (0, -7 if below else 6),
+                    textcoords="offset points", ha="right" if left else "center", va="center" if left else "top" if below else "bottom", fontsize=5.8, color=INK)
+    ax.plot(stable(main), float(main["error_pct_worst"]), marker="o", ms=8.5, mfc="none", mec=INK, mew=0.8, lw=0, zorder=4)
     ax.axhline(5, color=GREY, lw=0.7, ls=":")
-    ax.set_ylim(-5.5, 28), ax.set_yticks([0, 5, 10, 15, 20, 25]), ax.set_xticks([1, 2, 3, 5])
-    ax.set_xlabel("Tolerance of the stopping rule (%)"), ax.set_title("(b) Settings of the stopping rule", loc="left")
-    ax.legend(frameon=False, loc="upper left")
-    ax = axs[2]
-    q = [r for r in rows if r["estimator"] == "exp_bounded" and "tau" in r["setting"]]
-    x = [float(r["setting"].split("most")[1].split()[0]) for r in q]
-    ax.plot(x, [err(r) for r in q], color=ORANGE, marker="o", ms=3.4, lw=1.2, label="mean")
-    ax.plot(x, [float(r["error_pct_worst"]) for r in q], color=ORANGE, marker="o", ms=2.6, lw=1, ls=":", label="worst run")
-    ax.axvline(600, ymax=0.7, color=GREY, lw=0.7, ls="--"), ax.text(615, 18, "fixed in advance", fontsize=6.2, color=INK, va="center")
-    ax.set_xticks([300, 600, 900, 1200]), ax.set_ylim(0, 60)
-    ax.set_xlabel("Upper limit of τ in the 300-s fit (s)"), ax.set_title("(c) Limit of the bounded fit", loc="left")
-    ax.legend(frameon=False, loc="upper left")
+    ax.set_xlabel("Runs that became stable (%)"), ax.set_ylabel("Error of the worst run (%)"), ax.set_ylim(-4, 56), ax.set_xlim(-8, 108)
+    ax.set_title("(c) Settings of the stopping rule", loc="left"), ax.legend(frameon=False, loc="upper left", handletextpad=0.1)
     for ax in axs:
         ax.grid(axis="y", color=BAND, lw=0.5), ax.set_axisbelow(True)
     fig.tight_layout(w_pad=1.0)

@@ -3,6 +3,7 @@
 Real closed-loop placement runs on the GPU. They check the replay in src/placement.py.
 
     python run_placement.py            3 policies, 2 repeats (6 runs of about 28 minutes)
+    python run_placement.py --reps 5   5 repeats (15 runs); finished runs are kept
     python run_placement.py --smoke    1-minute test with made-up rates
     python run_placement.py --hours 2 --room none
 
@@ -149,6 +150,7 @@ def main():
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--hours", type=float, default=1e6)
     ap.add_argument("--room", help="room temperature in C; 'none' if not measured")
+    ap.add_argument("--start-limit", type=int, help="highest GPU temperature in C at the start; default: idle temperature of this machine + 3")
     ap.add_argument("--smoke", action="store_true")
     a = ap.parse_args()
     gpu = rc.optional(rc.nv.nvmlDeviceGetName, rc.GPU).lower().replace("nvidia", "").replace("geforce", "")
@@ -168,6 +170,7 @@ def main():
             return
         rates = measured_rates(base)
         limit = json.loads((base / "idle_reference.json").read_text())["idle_c"] + rc.GATE_MARGIN_C
+        limit = a.start_limit or limit
         rc.SERVER.start(1)
         if rc.SERVER.version != rc.OLLAMA_VERSION:
             sys.exit(f"Ollama {rc.OLLAMA_VERSION} is needed, but this computer has {rc.SERVER.version}.")

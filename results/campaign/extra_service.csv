@@ -1,0 +1,19 @@
+part,run,policy,day,busy_pct,service_tok_s,decode_tok_s
+placement,deadline_moving_average_r1,deadline_moving_average,2026-12-30,78.09,73.81,88.34
+placement,deadline_moving_average_r2,deadline_moving_average,2026-12-31,84.97,73.48,91.18
+placement,deadline_moving_average_r3,deadline_moving_average,2027-01-02,77.42,75.44,90.41
+placement,deadline_moving_average_r4,deadline_moving_average,2027-01-02,72.87,76.28,91.76
+placement,deadline_moving_average_r5,deadline_moving_average,2027-01-02,75.57,75.21,90.28
+placement,split_cold_r1,split_cold,2026-12-30,100.0,63.38,74.19
+placement,split_cold_r2,split_cold,2026-12-31,100.0,65.24,78.21
+placement,split_cold_r3,split_cold,2027-01-02,100.0,63.01,74.07
+placement,split_cold_r4,split_cold,2027-01-02,100.0,65.75,77.37
+placement,split_cold_r5,split_cold,2027-01-02,100.0,63.23,74.05
+placement,split_stopping_rule_r1,split_stopping_rule,2026-12-30,81.36,73.63,88.27
+placement,split_stopping_rule_r2,split_stopping_rule,2026-12-31,87.69,74.34,89.0
+placement,split_stopping_rule_r3,split_stopping_rule,2027-01-02,100.0,67.26,79.43
+placement,split_stopping_rule_r4,split_stopping_rule,2027-01-02,76.72,75.97,91.57
+placement,split_stopping_rule_r5,split_stopping_rule,2027-01-02,100.0,64.8,76.02
+main,q15b_q4_base_r1,continuous load,2026-12-30,100.0,63.23,73.93
+main,q15b_q4_base_r2,continuous load,2026-12-30,100.0,64.27,75.24
+main,q15b_q4_base_r3,continuous load,2026-12-30,100.0,61.92,72.28

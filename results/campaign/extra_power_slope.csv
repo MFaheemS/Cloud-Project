@@ -1,0 +1,13 @@
+device,run,power_min_w,power_max_w,tok_s_per_w,pct_of_20min_rate_per_w,correlation
+rtx-3050-laptop-gpu,l1b_q4_base_r1,36.18,41.22,6.14,6.49,0.997
+rtx-3050-laptop-gpu,l1b_q4_base_r2,36.74,41.88,5.76,5.87,0.993
+rtx-3050-laptop-gpu,l1b_q4_base_r3,36.38,41.69,5.95,6.19,0.995
+rtx-3050-laptop-gpu,l1b_q8_base_r1,36.51,42.14,5.4,6.27,0.993
+rtx-3050-laptop-gpu,l1b_q8_base_r2,36.9,42.15,5.54,6.39,0.991
+rtx-3050-laptop-gpu,l1b_q8_base_r3,36.31,42.22,5.63,6.75,0.992
+rtx-3050-laptop-gpu,q15b_q4_base_r1,36.45,40.93,3.85,5.21,0.993
+rtx-3050-laptop-gpu,q15b_q4_base_r2,36.95,41.79,3.48,4.62,0.981
+rtx-3050-laptop-gpu,q15b_q4_base_r3,36.09,41.34,3.79,5.25,0.99
+rtx-3050-laptop-gpu,q15b_q8_base_r1,37.25,42.28,3.76,5.65,0.99
+rtx-3050-laptop-gpu,q15b_q8_base_r2,37.27,41.81,3.83,5.7,0.987
+rtx-3050-laptop-gpu,q15b_q8_base_r3,36.91,41.63,4.05,6.28,0.991

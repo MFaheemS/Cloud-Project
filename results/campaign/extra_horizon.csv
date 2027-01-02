@@ -1,0 +1,17 @@
+device,run,estimator,estimate_tok_s,rate_20min,rate_40min,error_20min_pct,error_40min_pct
+rtx-3050-laptop-gpu,q15b_q8_base_r1,cold_60,95.57,67.28,63.22,42.06,51.17
+rtx-3050-laptop-gpu,q15b_q8_base_r1,direct_300,85.34,67.28,63.22,26.85,34.99
+rtx-3050-laptop-gpu,q15b_q8_base_r1,exp_300_free,62.82,67.28,63.22,-6.63,-0.64
+rtx-3050-laptop-gpu,q15b_q8_base_r1,exp_300_bounded,62.82,67.28,63.22,-6.63,-0.64
+rtx-3050-laptop-gpu,q15b_q8_base_r1,stopping_rule,67.93,67.28,63.22,0.97,7.45
+rtx-3050-laptop-gpu,q15b_q8_base_r1,direct_900,67.93,67.28,63.22,0.97,7.45
+rtx-3050-laptop-gpu,q15b_q8_base_r1,clock_300,69.25,67.28,63.22,2.93,9.54
+rtx-3050-laptop-gpu,q15b_q8_base_r1,power_300,74.44,67.28,63.22,10.66,17.76
+rtx-4070-laptop-gpu,q15b_q8_base_r1,cold_60,137.54,138.37,137.84,-0.6,-0.22
+rtx-4070-laptop-gpu,q15b_q8_base_r1,direct_300,137.95,138.37,137.84,-0.3,0.08
+rtx-4070-laptop-gpu,q15b_q8_base_r1,exp_300_free,137.56,138.37,137.84,-0.59,-0.2
+rtx-4070-laptop-gpu,q15b_q8_base_r1,exp_300_bounded,137.56,138.37,137.84,-0.59,-0.2
+rtx-4070-laptop-gpu,q15b_q8_base_r1,stopping_rule,137.7,138.37,137.84,-0.48,-0.1
+rtx-4070-laptop-gpu,q15b_q8_base_r1,direct_900,138.18,138.37,137.84,-0.14,0.25
+rtx-4070-laptop-gpu,q15b_q8_base_r1,clock_300,134.29,138.37,137.84,-2.95,-2.58
+rtx-4070-laptop-gpu,q15b_q8_base_r1,power_300,145.19,138.37,137.84,4.93,5.34

@@ -1,7 +1,7 @@
-# Thermally Mandated Offloading: Why Quantization Gains Shrink Under Sustained Edge LLM Inference
+# Sustained Throughput of Quantized LLM Inference on Laptop GPUs: Characterization and Estimation of the 20-Minute Rate
 
 Measurement scripts, raw data, and analysis for a study of sustained LLM
-inference on a thermally constrained consumer GPU.
+inference on two laptop GPUs.
 
 Group G12, Cloud Computing 100-Day Research Assignment. Approved direction:
 Edge–Cloud Intelligence. Faheem (23i-0728, Primary Researcher) and
@@ -9,18 +9,18 @@ Irtaza Kazmi (23i-6001, Co-Researcher).
 
 **The revised paper is in [paper/revised/](paper/revised/main.tex) and uses the repeated runs of part D.** The repeated runs
 changed the main result: the speed advantage of 4-bit quantization shrinks on a laptop GPU that throttles, but it does not
-vanish. Parts A to C belong to the first version of the paper, whose single runs are now development data only.
+vanish. The earlier title was "Thermally Mandated Offloading: Why Quantization Gains Shrink Under Sustained Edge LLM Inference". Parts A to C belong to the first version of the paper, whose single runs are now development data only.
 
 ## What can be reproduced
 
 | Part | What you need | Expected result |
 |---|---|---|
 | **A. Analysis:** Tables IV–VI, Figs. 1–5, and other telemetry numbers in the text | Python only; about 1 minute | Matches the files in `results/` |
-| **B. Accuracy:** Table III | Ollama and four models; an NVIDIA GPU is recommended | Similar scores, not necessarily identical |
-| **D. Repeated runs (revised paper):** Tables IV–VI, Figs. 1–5 | Python only; about 1 minute | Matches the files in `results/campaign/` |
+| **B. Accuracy:** Table III (Table VI in the revised paper) | Ollama and four models; an NVIDIA GPU is recommended | Similar scores, not necessarily identical |
+| **D. Repeated runs (revised paper):** Tables III–V, Figs. 1–4 | Python only; about 1 minute | Matches the files in `results/campaign/` |
 | **C. New GPU measurements** | NVIDIA GPU, Ollama; about 2 hours plus cooling time | The same overall pattern, not the same numbers |
 
-Tables I and II are descriptive, so nothing is calculated for them. Table and figure numbers refer to the article source, `paper/main.tex`.
+Tables I and II are descriptive, so nothing is calculated for them. In parts A to C, table and figure numbers refer to the first version of the article, `paper/main.tex`.
 `paper/G12_Overleaf_Ready.zip` contains the same article with its figures, ready to upload to Overleaf.
 The compiled PDF and the plain-text copy in `paper/` are an older version (29 November 2026),
 so their backlog numbers differ (see below).
@@ -148,7 +148,7 @@ A GPU with better cooling may not show this pattern.
 ## D. Repeated runs (revised paper)
 
 Two laptops (RTX 3050 and RTX 4070), three 20-minute cold-start runs per configuration, two runs per additional workload, one
-40-minute run on each laptop, and six real placement runs (two per policy). The scripts for the measurements are in
+40-minute run on each laptop, and 15 real placement runs (five per policy). The scripts for the measurements are in
 [campaign/](campaign/README.md). The plan was written before the new runs, and it lists its changes with dates:
 [campaign/ANALYSIS_PLAN.md](campaign/ANALYSIS_PLAN.md).
 
@@ -156,7 +156,13 @@ Two laptops (RTX 3050 and RTX 4070), three 20-minute cold-start runs per configu
     python src/test_placement.py            test the placement replay against queueing theory
     python src/campaign_analysis.py         analyse campaign/data/ (add files from other machines with --add)
     python src/placement.py                 compare the placement policies
-    python src/campaign_figures.py          draw the five figures of the revised paper
+    python src/extra_analysis.py            clock and power estimators, delivered rate, trade-off, and the other later analyses
+    python src/test_extra_analysis.py       test these analyses
+    python src/thermal_model.py             thermal model for other loads; it did not pass its check, so the paper does not use it
+    python src/test_thermal_model.py        test the simulator of this model
+    python src/cloud_trace.py               placement runs with the response times of a real cloud service (BurstGPT, KDD 2025, CC BY 4.0)
+    python src/test_cloud_trace.py          test this analysis
+    python src/campaign_figures.py          draw the figures of the revised paper
     python src/build_article.py             write paper/revised/main.tex with all numbers filled in
 
 ### Findings of the repeated runs
@@ -174,16 +180,25 @@ Two laptops (RTX 3050 and RTX 4070), three 20-minute cold-start runs per configu
 
 - **The 4-bit advantage shrinks, but it does not vanish.** On the RTX 3050 it falls from 23.9% to 11.8% (Qwen) and from
   32.5% to 12.6% (Llama). On the RTX 4070, which did not throttle, it stays at about 52%.
-- **The stopping rule is the most accurate of the five estimators, but it is slow and not reliable enough.** Its mean error is 2.3% after
-  658 s, against 7.4% for the bounded fit after 300 s. It was within 5% in 16 of 18 runs; the target was 90%.
+- **Five minutes of measurement are not enough on the laptop that throttles.** No 300-s estimate of the decode rate has a mean error below 10% there, and this
+  includes estimates from the GPU clock (14.9%) and the GPU power (20.5%).
+- **The stopping rule is accurate, but slow and not reliable enough.** On the RTX 3050, its mean error is 3.3% after
+  882 s, against 56.5% for a 60-s benchmark and 11.1% for the bounded fit after 300 s. Over all 18 runs (mean error 2.3% after 658 s) it was
+  within 5% in 16; the target was 90%. A fixed 900-s measurement is as accurate (2.9% on the RTX 3050), so the rule saves time only on a GPU
+  that does not throttle, where it ended after 210 s.
   With long prompts and four clients on the RTX 3050, its mean error was 3.8%. The 300-s fit failed there: 40.4%, against 20.2%
   for direct measurement.
-- **Placement (two real runs per policy, means).** Late requests: 84.7% for a split based on the cold rate, 14.5% with the
-  stopping rule, 0.2% with a moving average. The replay did not pass its check, so no conclusion is drawn from it.
+- **Random arrivals.** In five placement runs that kept the GPU busy, a 900-s measurement was within 5% every time (mean error 3.5%), the stopping rule in three of five (5.4%), and the best 300-s estimate had a mean error of 28.0%.
+- **Placement (five real runs per policy, means).** Late requests: 79.7% for a split based on the cold rate, 19.6% with the
+  stopping rule (5.6 to 35.1%), 0.3% with a queue-aware rule that uses a moving average and needs no benchmark. The order is the same in all five rounds. An offline estimate therefore
+  matters only where the split is fixed in advance. With the logged response times of GPT-3.5 and GPT-4 the order stays the same. This is an illustration with one load. Two models for other loads
+  (a replay and a thermal model) did not pass their checks, so no conclusion is drawn from them.
   The order of the policies does not depend on the assumed cloud time.
 - **Fixed clocks.** The rate at a fixed clock predicts the sustained rate with an error of 2.1% (4-bit) and 1.3% (8-bit). The limit was 5%, so the lower clock explains the sustained rate.
-- **Limits.** Two laptops, small models, a room at 13–14 °C (not read during the last runs), and an assumed cloud time. All 12 main runs on the
-  RTX 3050 were still falling at 20 minutes. The slowdown with four parallel clients on the RTX 4070 is not explained.
+- **Limits.** Two laptops, one serving engine, small models, a cool room whose temperature was not controlled, and a cloud time that was not
+  measured by us (3 s in the runs, and a published log of GPT-3.5 and GPT-4 on Azure). All 12 main
+  runs on the RTX 3050 were still falling at 20 minutes, so all losses and errors are for 20 minutes. The slowdown with four parallel clients on
+  the RTX 4070 is not thermal. It follows how the requests overlap, but its cause was not tested.
 
 ## Findings of the first version (single runs, now development data)
 
@@ -237,6 +252,9 @@ been tested.
     src/estimators.py            estimators for the repeated runs, with fixed settings
     src/campaign_analysis.py     analysis of the repeated runs
     src/placement.py             placement policies and their replay
+    src/extra_analysis.py        analyses added after the second review (existing runs, and placement rounds 3 to 5)
+    src/thermal_model.py         thermal model of the RTX 3050 laptop (failed its check, not used)
+    src/cloud_trace.py           response times of a real cloud service instead of the assumed 3 s
     src/campaign_figures.py      figures of the revised paper
     src/paper_values.py          every number of the repeated runs that the revised paper uses
     src/build_article.py         writes paper/revised/main.tex from article_template.tex

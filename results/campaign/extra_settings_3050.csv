@@ -1,0 +1,17 @@
+estimator,setting,error_pct_mean,error_pct_worst,share_within_5pct,measuring_s_mean,runs_flagged
+stopping_rule,"tolerance 1%, gap 60 s",6.41,12.12,33.33,792.0,1
+stopping_rule,"tolerance 1%, gap 120 s",3.17,7.45,83.33,892.0,11
+stopping_rule,"tolerance 1%, gap 180 s",2.89,5.02,91.67,900.0,12
+stopping_rule,"tolerance 2%, gap 60 s",20.41,41.04,8.33,490.0,0
+stopping_rule,"tolerance 2%, gap 120 s",3.33,7.04,83.33,882.0,8
+stopping_rule,"tolerance 2%, gap 180 s",2.89,5.02,91.67,900.0,12
+stopping_rule,"tolerance 3%, gap 60 s",29.29,46.96,0.0,320.0,0
+stopping_rule,"tolerance 3%, gap 120 s",4.76,10.59,58.33,840.0,4
+stopping_rule,"tolerance 3%, gap 180 s",3.34,7.45,83.33,890.0,9
+stopping_rule,"tolerance 5%, gap 60 s",37.52,46.96,0.0,210.0,0
+stopping_rule,"tolerance 5%, gap 120 s",19.87,41.04,0.0,492.0,0
+stopping_rule,"tolerance 5%, gap 180 s",5.25,10.59,50.0,822.0,3
+fit_300,tau at most 300 s,12.45,29.7,33.33,300.0,12
+fit_300,tau at most 600 s,11.06,26.45,8.33,300.0,6
+fit_300,tau at most 900 s,14.68,32.36,25.0,300.0,6
+fit_300,tau at most 1200 s,23.63,55.53,8.33,300.0,5

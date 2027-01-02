@@ -1,0 +1,3 @@
+policy,compared_with,rounds,rounds_with_more_late,difference_points,low95,high95
+split_cold,split_stopping_rule,5,5,60.09,45.55,74.63
+split_stopping_rule,deadline_moving_average,5,5,19.32,4.45,34.19

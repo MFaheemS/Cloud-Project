@@ -21,57 +21,55 @@ CONFIG = {"q15b_q4": r"1.5B Q4\_K\_M", "q15b_q8": r"1.5B Q8\_0", "l1b_q4": r"Lla
 
 
 def clock_text(V):
+    """Texts for the fixed-clock test. They accept the explanation only if the limit of the plan (5%) is met."""
     v = {k: V[k][0] for k in V}
-    if v["clk_err.q15b_q4"] == paper_values.PENDING or v["clk_err.q15b_q8"] == paper_values.PENDING:
-        return (r"Both 1.5B models were also run at fixed GPU clocks on the RTX 3050. \nr{results of the fixed-clock runs}",
-                r"\nr{result of the fixed-clock test}", r"Objective~2: \nr{result of the fixed-clock test}.")
-    ok = all(float(v[f"clk_err.{m}"].replace("$-$", "-")) <= 5 for m in ("q15b_q4", "q15b_q8"))
-    test = (r"Both 1.5B models were also run at <<clk_levels>> fixed GPU clocks on the RTX 3050, in 40-s runs without thermal slowdown. If the lower "
-            r"clock alone explains the loss, the rate at the clock that each model sustains must equal its sustained rate. This explanation was to be "
-            r"accepted only if the prediction was within 5\% for both models. At the sustained clocks of <<clk_mhz.q15b_q4>>~MHz (Q4) and "
-            r"<<clk_mhz.q15b_q8>>~MHz (Q8), the fixed-clock runs predict <<clk_pred.q15b_q4>> and <<clk_pred.q15b_q8>>~\tps{}, against "
-            r"<<ref.3050.q15b_q4>> and <<ref.3050.q15b_q8>>~\tps{} under sustained load, an error of <<clk_err.q15b_q4>>\% and <<clk_err.q15b_q8>>\%. ")
-    if ok:
-        return (test + r"For Q8, the line is extended slightly below the lowest fixed clock. The lower clock therefore explains the sustained rate of both "
-                r"models. The runs also show why the lead of Q4 shrinks: Q4 is <<clk_adv.high>>\% faster at the highest clock setting "
-                r"(<<clk_real.high>>~MHz reached), but only <<clk_adv.low>>\% faster at <<clk_real.low>>~MHz. Most of the lead that remains under sustained load "
-                r"comes from the higher clock that Q4 can hold. At <<clk_real.low>>~MHz it also draws less power than Q8 (<<clk_w.low.q4>> and <<clk_w.low.q8>>~W).",
-                r"The fixed-clock test supports this explanation: the clock that each model can hold predicts its sustained rate, and the lead of Q4 at equal "
-                r"clocks is small when the clock is low (Section~\ref{sec:res-clocks}). The role of unpacking the weights itself was not tested.",
-                r"Objective~2 is met for the 1.5B models: the lower clock explains their sustained rates. Why Q4\_K\_M is more sensitive to the clock was not "
-                r"tested directly.")
-    return (test + "The limit is not met, so the lower clock alone is not confirmed as the explanation.",
-            r"The fixed-clock test does not confirm that the lower clock alone explains the loss (Section~\ref{sec:res-clocks}), so this remains a hypothesis.",
-            r"Objective~2 is not met: the fixed-clock test did not confirm the lower clock as the only cause of the loss.")
+    method = (r"Both 1.5B models were also run at <<clk_levels>> fixed GPU clocks on the RTX 3050, in 40-s runs without thermal slowdown. If the lower "
+              r"clock alone explains the loss, the rate at the clock that each model sustains must equal its sustained rate. This explanation was to be "
+              r"accepted only if the prediction was within 5\% for both models.")
+    if not all(float(v[f"clk_err.{m}"].replace("$-$", "-")) <= 5 for m in ("q15b_q4", "q15b_q8")):
+        sys.exit("the fixed-clock test does not meet the limit of the plan: rewrite the clock texts")
+    result = (r"At the clocks sustained after 20 minutes, <<clk_mhz.q15b_q4>>~MHz (Q4) and <<clk_mhz.q15b_q8>>~MHz (Q8), the fixed-clock runs predict "
+              r"<<clk_pred.q15b_q4>> and <<clk_pred.q15b_q8>>~\tps{}, against <<ref.3050.q15b_q4>> and <<ref.3050.q15b_q8>>~\tps{} under sustained load, an "
+              r"error of <<clk_err.q15b_q4>>\% and <<clk_err.q15b_q8>>\%. For Q8, the line is extended slightly below the lowest fixed clock. The lower "
+              r"clock therefore explains the sustained rate of both models. The runs also show why the lead of Q4 shrinks: Q4 is <<clk_adv.high>>\% faster at "
+              r"the highest clock setting (<<clk_real.high>>~MHz reached), but only <<clk_adv.low>>\% faster at <<clk_real.low>>~MHz. In Eq.~\eqref{eq:clock}, "
+              r"the part of the time per token that does not scale with the GPU clock is <<clk_fixed.q15b_q4>>\% for Q4 and <<clk_fixed.q15b_q8>>\% for Q8 at "
+              r"the highest clock ($R^2$ of <<clk_r2.q15b_q4>> and <<clk_r2.q15b_q8>>). The memory clock was constant, so this part fits the time to read the "
+              r"weights, which is longer for the larger Q8 files. Q4 depends more on the clock and loses more when it falls.")
+    discussion = (r"The fixed-clock runs explain both facts: Q4 is limited mostly by the GPU clock, and Q8 to a large part by something that does not scale with it "
+                  r"(Section~\ref{sec:res-clocks}). Per token, Q4\_K\_M needs about <<clk_cycles>>\% more clock cycles than Q8\_0 in Eq.~\eqref{eq:clock}. The "
+                  r"reason was not measured. Unpacking the block-quantized weights is a possible one, but it is an unverified hypothesis, and no conclusion depends on it.")
+    return {"METHOD": method, "": result, "DISCUSSION": discussion,
+            "ABSTRACT": "Fixed-clock runs show that the lower GPU clock explains the loss (1.5B)."}
 
 
 def fill(s, V):
     v = {k: x for k, (x, _) in V.items()}
-    ci = lambda k: f"({v[f'loss_ci.{k}'].replace(' to ', ', ')})"  # noqa: E731
-    head = lambda k, name: (f"{name} & {v[f'cold.{k}']} $\\pm$ {v[f'cold_sd.{k}']} & {v[f'ref.{k}']} $\\pm$ {v[f'ref_sd.{k}']} & ")  # noqa: E731
-    clock = lambda k: f"{v[f'clock0.{k}']} $\\rightarrow$ {v[f'clock1.{k}']} \\\\"  # noqa: E731
-    clocks = clock_text(V)
-    room = {"1": "read by hand once, before the runs", "2": "read by hand twice, but not during the second placement round and the additional workloads on the RTX 3050"}[v["room_n"]]
-    for mark, text in (("@@CLOCKS@@", clocks[0]), ("@@CLOCKS_DISCUSSION@@", clocks[1]), ("@@CLOCKS_OBJECTIVE@@", clocks[2]), ("@@ROOM@@", room)):
+    for name, text in clock_text(V).items():
+        mark = f"@@CLOCKS_{name}@@" if name else "@@CLOCKS@@"
         assert s.count(mark) == 1, mark
         s = s.replace(mark, text)
-    s = re.sub(r"@@(\d{4}\.(\w+))@@", lambda m: head(m[1], CONFIG[m[2]]) + f"{v[f'loss.{m[1]}']} {ci(m[1])} & {clock(m[1])}", s)
-    s = re.sub(r"@w@([\w.]+)@(.+?)@w@", lambda m: head(m[1], m[2]) + f"{v[f'loss_range.{m[1]}'].replace(' and ', '; ')} & {clock(m[1])}", s)
-    s = re.sub(r"@e@([\w.]+)@(.+?)@e@", lambda m: f"{m[2]} & {v[f'j0.{m[1]}']} $\\rightarrow$ {v[f'j1.{m[1]}']} & {v[f'p0.{m[1]}']} $\\rightarrow$ "
-               f"{v[f'p1.{m[1]}']} & {v[f'temp.{m[1]}']} & {v[f'slow.{m[1]}']} \\\\", s)
-    s = re.sub(r"@t@(\w+)@(.+?)@t@", lambda m: f"{m[2]} & {v[f'time.main.{m[1]}']} & {v[f'err.3050.{m[1]}']} & {v[f'err.4070.{m[1]}']} & "
-               f"{v[f'err.main.{m[1]}']} ({v[f'err_ci.main.{m[1]}']}) & {v[f'worst.main.{m[1]}']} & {v[f'in5.main.{m[1]}']} \\\\", s)
 
-    def runs_of(m):                                                          # one row for each real run
-        cells = [v[f"{k}.tab"].split(" / ") for k in (f"real.{m[1]}.late", f"real.{m[1]}.cloud", f"p95.{m[1]}", f"replay.{m[1]}.late", f"replay.{m[1]}.cloud")]
-        return "\n".join(" & ".join((m[2] if i == 0 else "", str(i + 1), *c)) + r" \\" for i, c in enumerate(zip(*cells, strict=True)))
+    def sustained(m):                                                        # one configuration, one number in each cell
+        k, main_run = m[1], f"del_cold.{m[1]}" in v
+        names = (f"runs.{k}", f"cold.{k}", f"ref.{k}", f"loss.{k}", f"loss_min.{k}", f"loss_max.{k}", f"del_cold.{k}", f"del_ref.{k}", f"clock0.{k}",
+                 f"clock1.{k}", f"p0.{k}", f"p1.{k}", f"j0.{k}", f"j1.{k}", f"temp.{k}", f"slow.{k}")
+        return " & ".join([m[2]] + [v[n] if main_run or not n.startswith("del_") else "n/a" for n in names]) + r" \\"
+
+    s = re.sub(r"@s@([\w.]+)@(.+?)@s@", sustained, s)
+    s = re.sub(r"@t@(\w+)@(.+?)@t@", lambda m: " & ".join([m[2]] + [v[k] for k in (
+        f"x.3050.time.{m[1]}", f"x.3050.{m[1]}", f"x.3050.worst.{m[1]}", f"x.3050.in5.{m[1]}", f"x.4070.{m[1]}", f"x.both.{m[1]}", f"x.in5.{m[1]}", f"xw.{m[1]}")]) + r" \\", s)
+
+    def runs_of(m):                                                          # the mean of the real runs, and the lowest and highest run
+        keys = (f"real.{m[1]}.late", f"trace.gpt35.{m[1]}", f"trace.gpt4.{m[1]}", f"real.{m[1]}.cloud", f"finished.{m[1]}", f"p95.{m[1]}")
+        return " & ".join([m[2]] + [v[k] for k in keys]) + " \\\\\n" + " & ".join([r"\enspace range"] + [v[f"{k}.span"] for k in keys]) + r" \\"
 
     s = re.sub(r"@p@(\w+)@(.+?)@p@", runs_of, s)
     missing = sorted({k for k in re.findall(r"<<([^<>]+)>>", s) if k not in v})
     if missing:
         sys.exit(f"no value for: {', '.join(missing)}")
     s = re.sub(r"<<([^<>]+)>>", lambda m: v[m[1]], s)
-    left = re.findall(r"@@|@[wetp]@|<<|>>", s)
+    left = re.findall(r"@@|@[stp]@|<<|>>", s)
     if left:
         sys.exit(f"marks left over: {left}")
     return s
